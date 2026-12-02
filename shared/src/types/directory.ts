@@ -283,10 +283,45 @@ export interface GpoScopeLink {
   order: number;
 }
 
+export type WellKnownPrincipalNameId =
+  | "anonymous"
+  | "accountOperators"
+  | "authenticatedUsers"
+  | "administrators"
+  | "guests"
+  | "backupOperators"
+  | "users"
+  | "certificatePublishers"
+  | "creatorGroup"
+  | "creatorOwner"
+  | "domainAdmins"
+  | "domainComputers"
+  | "domainControllers"
+  | "domainGuests"
+  | "domainUsers"
+  | "enterpriseAdmins"
+  | "enterpriseDomainControllers"
+  | "interactiveUsers"
+  | "networkConfigurationOperators"
+  | "networkLogonUsers"
+  | "groupPolicyCreatorOwners"
+  | "printOperators"
+  | "principalSelf"
+  | "restrictedCode"
+  | "remoteDesktopUsers"
+  | "replicator"
+  | "rasServers"
+  | "schemaAdmins"
+  | "serverOperators"
+  | "serviceLogonUsers"
+  | "system"
+  | "everyone";
+
 export interface GpoSecurityPrincipal {
   sid: string;
   name: string;
   type: "user" | "group" | "computer" | "wellknown";
+  wellKnownNameId?: WellKnownPrincipalNameId;
 }
 
 export interface WmiFilterRef {
@@ -327,6 +362,7 @@ export type GpoStatus = "enabled" | "userDisabled" | "computerDisabled" | "allDi
 export interface GpoDetails {
   domain: string;
   owner: string;
+  ownerWellKnownNameId?: WellKnownPrincipalNameId;
   gpoStatus: GpoStatus;
   createdTime?: string;
   modifiedTime?: string;

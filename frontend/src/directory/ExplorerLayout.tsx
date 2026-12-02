@@ -129,6 +129,7 @@ function DirectoryView({
   moveObject: DirectoryObjectSummary | undefined;
   setMoveObject: (obj: DirectoryObjectSummary | undefined) => void;
 }) {
+  const { t } = useTranslation();
   const { width: treeWidth, onResizeMouseDown } = useResizablePane("directory-tree-width", 280, 220, 640);
   const [searchBaseDn, setSearchBaseDn] = useState<string>();
 
@@ -148,7 +149,7 @@ function DirectoryView({
           />
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-slate-400">
-            Container in der Baumansicht auswählen.
+            {t("directory.selectContainerInTree")}
           </div>
         )}
       </main>

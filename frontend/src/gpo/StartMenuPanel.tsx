@@ -1,72 +1,31 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GpoObject, StartMenuXpPreference, StartMenuVistaPreference } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { useToastStore } from "../state/toastStore";
 import { WindowsButton, WinLabel, WinSelect, WinCheckbox, WinInput } from "../components/WindowsDialog";
 
-const XP_FLAG_LABELS: [string, string][] = [
-  ["largeMFUIcons", "Große Symbole verwenden"],
-  ["autoCascade", "Neu installierte Programme automatisch einreihen"],
-  ["notifyNewApps", "Über neu installierte Programme benachrichtigen"],
-  ["enableDragDrop", "Drag & Drop zulassen"],
-  ["showHelp", "Hilfe und Support anzeigen"],
-  ["showNetPlaces", "Netzwerkumgebung anzeigen"],
-  ["showPrinters", "Drucker und Faxgeräte anzeigen"],
-  ["showRun", "Ausführen anzeigen"],
-  ["scrollPrograms", "Programme-Liste durchblättern"],
-  ["showSearch", "Suchen anzeigen"],
-  ["clearStartDocsList", "Liste zuletzt geöffneter Dokumente löschen"],
-  ["cShowLogoff", "(Klassisch) Abmelden anzeigen"],
-  ["cShowRun", "(Klassisch) Ausführen anzeigen"],
-  ["cEnableDragDrop", "(Klassisch) Drag & Drop zulassen"],
-  ["cCascadeControlPanel", "(Klassisch) Systemsteuerung einreihen"],
-  ["cCascadeMyDocuments", "(Klassisch) Eigene Dateien einreihen"],
-  ["cCascadeMyPictures", "(Klassisch) Eigene Bilder einreihen"],
-  ["cCascadeNetworkConnections", "(Klassisch) Netzwerkverbindungen einreihen"],
-  ["cCascadePrinters", "(Klassisch) Drucker einreihen"],
-  ["cScrollPrograms", "(Klassisch) Programme durchblättern"],
-  ["cPersonalized", "(Klassisch) Personalisiertes Menü"],
+const XP_FLAG_KEYS = [
+  "largeMFUIcons", "autoCascade", "notifyNewApps", "enableDragDrop", "showHelp", "showNetPlaces",
+  "showPrinters", "showRun", "scrollPrograms", "showSearch", "clearStartDocsList", "cShowLogoff",
+  "cShowRun", "cEnableDragDrop", "cCascadeControlPanel", "cCascadeMyDocuments", "cCascadeMyPictures",
+  "cCascadeNetworkConnections", "cCascadePrinters", "cScrollPrograms", "cPersonalized",
 ];
 
-const VISTA_FLAG_LABELS: [string, string][] = [
-  ["connectTo", "Verbinden mit anzeigen"],
-  ["defaultPrograms", "Standardprogramme anzeigen"],
-  ["enableContextMenu", "Kontextmenüs zulassen"],
-  ["showFavorites", "Favoriten anzeigen"],
-  ["showHelp", "Hilfe anzeigen"],
-  ["highlightNew", "Neu installierte Programme hervorheben"],
-  ["showNetPlaces", "Netzwerk anzeigen"],
-  ["openSubMenus", "Untermenüs beim Zeigen öffnen"],
-  ["showPrinters", "Drucker anzeigen"],
-  ["runCommand", "Ausführen anzeigen"],
-  ["showSearch", "Suche anzeigen"],
-  ["searchCommunications", "Kommunikation durchsuchen"],
-  ["searchFavorites", "Favoriten und Verlauf durchsuchen"],
-  ["searchPrograms", "Programme durchsuchen"],
-  ["sortAllPrograms", "Alle Programme alphabetisch sortieren"],
-  ["trackProgs", "Häufig verwendete Programme verfolgen"],
-  ["useLargeIcons", "Große Symbole verwenden"],
-  ["clearStartDocsList", "Liste zuletzt geöffneter Dokumente löschen"],
-  ["cShowAdminTools", "(Klassisch) Verwaltung anzeigen"],
-  ["cShowFavorites", "(Klassisch) Favoriten anzeigen"],
-  ["cShowLogoff", "(Klassisch) Abmelden anzeigen"],
-  ["cShowRun", "(Klassisch) Ausführen anzeigen"],
-  ["cEnableDragDrop", "(Klassisch) Drag & Drop zulassen"],
-  ["cCascadeControlPanel", "(Klassisch) Systemsteuerung einreihen"],
-  ["cCascadeMyDocuments", "(Klassisch) Eigene Dateien einreihen"],
-  ["cCascadeNetworkConnections", "(Klassisch) Netzwerkverbindungen einreihen"],
-  ["cCascadeMyPictures", "(Klassisch) Eigene Bilder einreihen"],
-  ["cCascadePrinters", "(Klassisch) Drucker einreihen"],
-  ["cScrollPrograms", "(Klassisch) Programme durchblättern"],
-  ["cSmallIcons", "(Klassisch) Kleine Symbole"],
-  ["cPersonalized", "(Klassisch) Personalisiertes Menü"],
+const VISTA_FLAG_KEYS = [
+  "connectTo", "defaultPrograms", "enableContextMenu", "showFavorites", "showHelp", "highlightNew",
+  "showNetPlaces", "openSubMenus", "showPrinters", "runCommand", "showSearch", "searchCommunications",
+  "searchFavorites", "searchPrograms", "sortAllPrograms", "trackProgs", "useLargeIcons",
+  "clearStartDocsList", "cShowAdminTools", "cShowFavorites", "cShowLogoff", "cShowRun",
+  "cEnableDragDrop", "cCascadeControlPanel", "cCascadeMyDocuments", "cCascadeNetworkConnections",
+  "cCascadeMyPictures", "cCascadePrinters", "cScrollPrograms", "cSmallIcons", "cPersonalized",
 ];
 
 const SHOW_OPTIONS = [
-  { value: "LINK", label: "Als Link" },
-  { value: "MENU", label: "Als Menü" },
-  { value: "0", label: "Nicht anzeigen" },
+  { value: "LINK", labelKey: "gpo.startMenu.link" },
+  { value: "MENU", labelKey: "gpo.startMenu.menu" },
+  { value: "0", labelKey: "gpo.startMenu.hide" },
 ];
 
 const DEFAULT_XP: Omit<StartMenuXpPreference, "uid"> = {
@@ -79,7 +38,7 @@ const DEFAULT_XP: Omit<StartMenuXpPreference, "uid"> = {
   showMyPics: "LINK",
   showNetConn: "MENU",
   showRecentDocs: "MENU",
-  flags: Object.fromEntries(XP_FLAG_LABELS.map(([k]) => [k, true])),
+  flags: Object.fromEntries(XP_FLAG_KEYS.map((key) => [key, true])),
 };
 
 const DEFAULT_VISTA: Omit<StartMenuVistaPreference, "uid"> = {
@@ -94,11 +53,12 @@ const DEFAULT_VISTA: Omit<StartMenuVistaPreference, "uid"> = {
   showRecentDocs: "MENU",
   searchFiles: "INDEX",
   systemAdmin: "ALL",
-  flags: Object.fromEntries(VISTA_FLAG_LABELS.map(([k]) => [k, true])),
+  flags: Object.fromEntries(VISTA_FLAG_KEYS.map((key) => [key, true])),
 };
 
 /** Mirrors real GPME's Einstellungen > Systemsteuerungseinstellungen > Startmenü properties pages (two independent singletons, XP and Vista+). */
 export function StartMenuPanel({ gpo }: { gpo: GpoObject }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
   const [tab, setTab] = useState<"xp" | "vista">("vista");
@@ -127,7 +87,7 @@ export function StartMenuPanel({ gpo }: { gpo: GpoObject }) {
   const saveXp = useMutation({
     mutationFn: () => api.put(`/api/gpo/${gpo.guid}/startmenu/xp`, xpForm),
     onSuccess: () => {
-      pushToast("success", "Startmenü (Windows XP) gespeichert.");
+      pushToast("success", t("gpo.startMenu.savedXp"));
       invalidate();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -135,7 +95,7 @@ export function StartMenuPanel({ gpo }: { gpo: GpoObject }) {
   const deleteXp = useMutation({
     mutationFn: () => api.delete(`/api/gpo/${gpo.guid}/startmenu/xp`),
     onSuccess: () => {
-      pushToast("success", "Startmenü (Windows XP) entfernt.");
+      pushToast("success", t("gpo.startMenu.removedXp"));
       setXpForm(DEFAULT_XP);
       invalidate();
     },
@@ -144,7 +104,7 @@ export function StartMenuPanel({ gpo }: { gpo: GpoObject }) {
   const saveVista = useMutation({
     mutationFn: () => api.put(`/api/gpo/${gpo.guid}/startmenu/vista`, vistaForm),
     onSuccess: () => {
-      pushToast("success", "Startmenü (Windows Vista) gespeichert.");
+      pushToast("success", t("gpo.startMenu.savedVista"));
       invalidate();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -152,7 +112,7 @@ export function StartMenuPanel({ gpo }: { gpo: GpoObject }) {
   const deleteVista = useMutation({
     mutationFn: () => api.delete(`/api/gpo/${gpo.guid}/startmenu/vista`),
     onSuccess: () => {
-      pushToast("success", "Startmenü (Windows Vista) entfernt.");
+      pushToast("success", t("gpo.startMenu.removedVista"));
       setVistaForm(DEFAULT_VISTA);
       invalidate();
     },
@@ -160,14 +120,14 @@ export function StartMenuPanel({ gpo }: { gpo: GpoObject }) {
   });
 
   if (query.isLoading) {
-    return <p className="p-4 text-sm text-slate-400">Lade…</p>;
+    return <p className="p-4 text-sm text-slate-400">{t("common.loading")}</p>;
   }
 
   return (
     <div className="flex h-full flex-col overflow-auto">
       <div className="border-b border-slate-200 pb-3 dark:border-slate-700">
-        <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">Startmenü</h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400">Startmenü-Einstellungen für Benutzer.</p>
+        <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">{t("gpo.startMenu.title")}</h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{t("gpo.startMenu.description")}</p>
       </div>
 
       <div className="flex gap-1 border-b border-slate-200 pt-2 dark:border-slate-700">
@@ -176,14 +136,14 @@ export function StartMenuPanel({ gpo }: { gpo: GpoObject }) {
           onClick={() => setTab("vista")}
           className={`rounded-t px-3 py-1 text-sm ${tab === "vista" ? "bg-slate-100 font-medium dark:bg-slate-800" : "text-slate-500"}`}
         >
-          Windows Vista+
+          {t("gpo.startMenu.vistaTab")}
         </button>
         <button
           type="button"
           onClick={() => setTab("xp")}
           className={`rounded-t px-3 py-1 text-sm ${tab === "xp" ? "bg-slate-100 font-medium dark:bg-slate-800" : "text-slate-500"}`}
         >
-          Windows XP
+          {t("gpo.startMenu.xpTab")}
         </button>
       </div>
 
@@ -192,89 +152,89 @@ export function StartMenuPanel({ gpo }: { gpo: GpoObject }) {
           <div className="mb-3 flex justify-end gap-2">
             {query.data?.vista && (
               <WindowsButton onClick={() => deleteVista.mutate()} disabled={deleteVista.isPending}>
-                Entfernen
+                {t("gpo.common.remove")}
               </WindowsButton>
             )}
             <WindowsButton variant="primary" onClick={() => saveVista.mutate()} disabled={saveVista.isPending}>
-              Speichern
+              {t("gpo.common.save")}
             </WindowsButton>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <WinLabel>Systemsteuerung:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.showControlPanel")}</WinLabel>
               <WinSelect value={vistaForm.showControlPanel} onChange={(e) => setVistaForm({ ...vistaForm, showControlPanel: e.target.value as StartMenuVistaPreference["showControlPanel"] })}>
-                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Computer:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.showMyComputer")}</WinLabel>
               <WinSelect value={vistaForm.showMyComputer} onChange={(e) => setVistaForm({ ...vistaForm, showMyComputer: e.target.value as StartMenuVistaPreference["showMyComputer"] })}>
-                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Dokumente:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.showMyDocs")}</WinLabel>
               <WinSelect value={vistaForm.showMyDocs} onChange={(e) => setVistaForm({ ...vistaForm, showMyDocs: e.target.value as StartMenuVistaPreference["showMyDocs"] })}>
-                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Musik:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.showMyMusic")}</WinLabel>
               <WinSelect value={vistaForm.showMyMusic} onChange={(e) => setVistaForm({ ...vistaForm, showMyMusic: e.target.value as StartMenuVistaPreference["showMyMusic"] })}>
-                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Bilder:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.showMyPics")}</WinLabel>
               <WinSelect value={vistaForm.showMyPics} onChange={(e) => setVistaForm({ ...vistaForm, showMyPics: e.target.value as StartMenuVistaPreference["showMyPics"] })}>
-                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Spiele:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.showGames")}</WinLabel>
               <WinSelect value={vistaForm.showGames} onChange={(e) => setVistaForm({ ...vistaForm, showGames: e.target.value as StartMenuVistaPreference["showGames"] })}>
-                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Persönliche Ordner:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.personalFolders")}</WinLabel>
               <WinSelect value={vistaForm.personalFolders} onChange={(e) => setVistaForm({ ...vistaForm, personalFolders: e.target.value as StartMenuVistaPreference["personalFolders"] })}>
-                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Zuletzt verwendete Elemente:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.showRecentDocs")}</WinLabel>
               <WinSelect value={vistaForm.showRecentDocs} onChange={(e) => setVistaForm({ ...vistaForm, showRecentDocs: e.target.value as StartMenuVistaPreference["showRecentDocs"] })}>
-                <option value="MENU">Als Menü</option>
-                <option value="1">Anzeigen</option>
-                <option value="0">Nicht anzeigen</option>
+                <option value="MENU">{t("gpo.startMenu.menu")}</option>
+                <option value="1">{t("gpo.startMenu.show")}</option>
+                <option value="0">{t("gpo.startMenu.hide")}</option>
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Dateisuche:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.searchFiles")}</WinLabel>
               <WinSelect value={vistaForm.searchFiles} onChange={(e) => setVistaForm({ ...vistaForm, searchFiles: e.target.value as StartMenuVistaPreference["searchFiles"] })}>
-                <option value="INDEX">Nur indizierte Dateinamen</option>
-                <option value="NOINDEX">Dateinamen und -inhalte</option>
+                <option value="INDEX">{t("gpo.startMenu.indexedFilenames")}</option>
+                <option value="NOINDEX">{t("gpo.startMenu.namesAndContents")}</option>
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Verwaltungstools:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.systemAdmin")}</WinLabel>
               <WinSelect value={vistaForm.systemAdmin} onChange={(e) => setVistaForm({ ...vistaForm, systemAdmin: e.target.value as StartMenuVistaPreference["systemAdmin"] })}>
-                <option value="ALL">Alle anzeigen</option>
-                <option value="NORMAL">Normal</option>
-                <option value="NONE">Nicht anzeigen</option>
+                <option value="ALL">{t("gpo.startMenu.showAll")}</option>
+                <option value="NORMAL">{t("gpo.startMenu.normal")}</option>
+                <option value="NONE">{t("gpo.startMenu.hide")}</option>
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Anzahl zuletzt verwendeter Programme:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.minMFU")}</WinLabel>
               <WinInput type="number" value={vistaForm.minMFU} onChange={(e) => setVistaForm({ ...vistaForm, minMFU: Number(e.target.value) || 0 })} />
             </div>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-1">
-            {VISTA_FLAG_LABELS.map(([key, label]) => (
+            {VISTA_FLAG_KEYS.map((key) => (
               <WinCheckbox
                 key={key}
-                label={label}
+                label={t(`gpo.startMenu.flags.${key}`)}
                 checked={vistaForm.flags[key] ?? false}
                 onChange={(e) => setVistaForm({ ...vistaForm, flags: { ...vistaForm.flags, [key]: e.target.checked } })}
               />
@@ -288,77 +248,77 @@ export function StartMenuPanel({ gpo }: { gpo: GpoObject }) {
           <div className="mb-3 flex justify-end gap-2">
             {query.data?.xp && (
               <WindowsButton onClick={() => deleteXp.mutate()} disabled={deleteXp.isPending}>
-                Entfernen
+                {t("gpo.common.remove")}
               </WindowsButton>
             )}
             <WindowsButton variant="primary" onClick={() => saveXp.mutate()} disabled={saveXp.isPending}>
-              Speichern
+              {t("gpo.common.save")}
             </WindowsButton>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <WinLabel>Systemsteuerung:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.showControlPanel")}</WinLabel>
               <WinSelect value={xpForm.showControlPanel} onChange={(e) => setXpForm({ ...xpForm, showControlPanel: e.target.value as StartMenuXpPreference["showControlPanel"] })}>
-                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Favoritenmenü:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.startMenuFavorites")}</WinLabel>
               <WinSelect value={xpForm.startMenuFavorites} onChange={(e) => setXpForm({ ...xpForm, startMenuFavorites: e.target.value as StartMenuXpPreference["startMenuFavorites"] })}>
-                <option value="SHOW">Anzeigen</option>
-                <option value="HIDE">Ausblenden</option>
+                <option value="SHOW">{t("gpo.startMenu.show")}</option>
+                <option value="HIDE">{t("gpo.startMenu.hide")}</option>
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Arbeitsplatz:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.showMyComputer")}</WinLabel>
               <WinSelect value={xpForm.showMyComputer} onChange={(e) => setXpForm({ ...xpForm, showMyComputer: e.target.value as StartMenuXpPreference["showMyComputer"] })}>
-                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Eigene Dateien:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.showMyDocsXp")}</WinLabel>
               <WinSelect value={xpForm.showMyDocs} onChange={(e) => setXpForm({ ...xpForm, showMyDocs: e.target.value as StartMenuXpPreference["showMyDocs"] })}>
-                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Eigene Musik:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.showMyMusicXp")}</WinLabel>
               <WinSelect value={xpForm.showMyMusic} onChange={(e) => setXpForm({ ...xpForm, showMyMusic: e.target.value as StartMenuXpPreference["showMyMusic"] })}>
-                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Eigene Bilder:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.showMyPicsXp")}</WinLabel>
               <WinSelect value={xpForm.showMyPics} onChange={(e) => setXpForm({ ...xpForm, showMyPics: e.target.value as StartMenuXpPreference["showMyPics"] })}>
-                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {SHOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.labelKey)}</option>)}
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Netzwerkverbindungen:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.showNetConn")}</WinLabel>
               <WinSelect value={xpForm.showNetConn} onChange={(e) => setXpForm({ ...xpForm, showNetConn: e.target.value as StartMenuXpPreference["showNetConn"] })}>
-                <option value="MENU">Als Menü</option>
-                <option value="LINK">Als Link</option>
-                <option value="0">Nicht anzeigen</option>
+                <option value="MENU">{t("gpo.startMenu.menu")}</option>
+                <option value="LINK">{t("gpo.startMenu.link")}</option>
+                <option value="0">{t("gpo.startMenu.hide")}</option>
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Zuletzt geöffnete Dokumente:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.showRecentDocsXp")}</WinLabel>
               <WinSelect value={xpForm.showRecentDocs} onChange={(e) => setXpForm({ ...xpForm, showRecentDocs: e.target.value as StartMenuXpPreference["showRecentDocs"] })}>
-                <option value="MENU">Als Menü</option>
-                <option value="1">Anzeigen</option>
-                <option value="0">Nicht anzeigen</option>
+                <option value="MENU">{t("gpo.startMenu.menu")}</option>
+                <option value="1">{t("gpo.startMenu.show")}</option>
+                <option value="0">{t("gpo.startMenu.hide")}</option>
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Anzahl zuletzt verwendeter Programme:</WinLabel>
+              <WinLabel>{t("gpo.startMenu.labels.minMFU")}</WinLabel>
               <WinInput type="number" value={xpForm.minMFU} onChange={(e) => setXpForm({ ...xpForm, minMFU: Number(e.target.value) || 0 })} />
             </div>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-1">
-            {XP_FLAG_LABELS.map(([key, label]) => (
+            {XP_FLAG_KEYS.map((key) => (
               <WinCheckbox
                 key={key}
-                label={label}
+                label={t(`gpo.startMenu.flags.${key}`)}
                 checked={xpForm.flags[key] ?? false}
                 onChange={(e) => setXpForm({ ...xpForm, flags: { ...xpForm.flags, [key]: e.target.checked } })}
               />

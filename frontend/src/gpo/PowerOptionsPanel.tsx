@@ -1,4 +1,5 @@
 import { useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GpoObject, PowerOptionsPreference } from "@samba-admin/shared";
 import { api } from "../api/client";
@@ -6,28 +7,11 @@ import { useToastStore } from "../state/toastStore";
 import { ContextMenu, type ContextMenuEntry } from "../components/ContextMenu";
 import { GlobalPowerOptionsXpDialog, PowerSchemeXpDialog, PowerPlanV2Dialog } from "./PowerOptionsDialogs";
 
-const ACTION_LABELS: Record<PowerOptionsPreference["action"], string> = {
-  C: "Erstellen",
-  R: "Ersetzen",
-  U: "Aktualisieren",
-  D: "Löschen",
-};
-
-const KIND_LABELS: Record<PowerOptionsPreference["kind"], string> = {
-  globalXp: "Energieschema (Windows XP)",
-  schemeXp: "Energieschema",
-  planV2: "Energieplan",
-};
-
-function displayName(item: PowerOptionsPreference): string {
-  if (item.kind === "globalXp") return "Power Options (Windows XP)";
-  return item.name;
-}
-
 type EditingState = { kind: PowerOptionsPreference["kind"]; item?: PowerOptionsPreference } | null;
 
 /** Mirrors real GPME's Einstellungen > Systemsteuerungseinstellungen > Energieoptionen list view. */
 export function PowerOptionsPanel({ gpo }: { gpo: GpoObject }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
   const [menu, setMenu] = useState<{ x: number; y: number; item?: PowerOptionsPreference }>();
@@ -43,7 +27,7 @@ export function PowerOptionsPanel({ gpo }: { gpo: GpoObject }) {
   const deleteMutation = useMutation({
     mutationFn: (uid: string) => api.delete(`/api/gpo/${gpo.guid}/poweroptions/${uid}`),
     onSuccess: () => {
-      pushToast("success", "Energieoption gelöscht.");
+      pushToast("success", t("gpo.powerOptions.deleted"));
       invalidate();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -59,22 +43,23 @@ export function PowerOptionsPanel({ gpo }: { gpo: GpoObject }) {
 
   const entries: ContextMenuEntry[] | undefined = menu && [
     {
-      label: "Neu",
+      label: t("gpo.common.new"),
       children: [
-        { label: "Energieschema (Windows XP)...", onClick: () => setEditing({ kind: "globalXp" }) },
-        { label: "Energieoptionen (Windows XP)...", onClick: () => setEditing({ kind: "schemeXp" }) },
-        { label: "Energieplan (mind. Windows Vista)...", onClick: () => setEditing({ kind: "planV2" }) },
+        { label: t("gpo.powerOptions.globalXp"), onClick: () => setEditing({ kind: "globalXp" }) },
+        { label: t("gpo.powerOptions.schemeXpNew"), onClick: () => setEditing({ kind: "schemeXp" }) },
+        { label: t("gpo.powerOptions.planV2New"), onClick: () => setEditing({ kind: "planV2" }) },
       ],
     },
     ...(menu.item
       ? ([
           { separator: true },
-          { label: "Eigenschaften...", onClick: () => setEditing({ kind: menu.item!.kind, item: menu.item }) },
+          { label: t("gpo.common.properties"), onClick: () => setEditing({ kind: menu.item!.kind, item: menu.item }) },
           {
-            label: "Löschen",
+            label: t("gpo.common.delete"),
             danger: true,
             onClick: () => {
-              if (confirm(`"${displayName(menu.item!)}" wirklich löschen?`)) {
+              const name = menu.item!.kind === "globalXp" ? t("gpo.powerOptions.globalXpName") : menu.item!.name;
+              if (confirm(t("gpo.powerOptions.confirmDelete", { name }))) {
                 deleteMutation.mutate(menu.item!.uid);
               }
             },
@@ -91,26 +76,26 @@ export function PowerOptionsPanel({ gpo }: { gpo: GpoObject }) {
           <path d="M4 6a5 5 0 1 0 8 0" stroke="#78909C" strokeWidth="1.5" fill="none" strokeLinecap="round" />
         </svg>
         <div>
-          <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">Energieoptionen</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Energieeinstellungen, die für Benutzer bereitgestellt werden.</p>
+          <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">{t("gpo.powerOptions.title")}</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t("gpo.powerOptions.description")}</p>
         </div>
       </div>
 
       <div className="flex-1 overflow-auto">
         {query.isLoading ? (
-          <p className="p-4 text-sm text-slate-400">Lade…</p>
+          <p className="p-4 text-sm text-slate-400">{t("common.loading")}</p>
         ) : items.length === 0 ? (
           <div className="flex h-40 items-center justify-center text-sm text-slate-400">
-            Rechtsklick → Neu, um eine Energieoption hinzuzufügen.
+            {t("gpo.powerOptions.emptyHint")}
           </div>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-300 dark:border-slate-600">
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Name</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Typ</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Reihenfolge</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Aktion</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.name")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.type")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.powerOptions.order")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.action")}</th>
               </tr>
             </thead>
             <tbody>
@@ -121,10 +106,10 @@ export function PowerOptionsPanel({ gpo }: { gpo: GpoObject }) {
                   onDoubleClick={() => setEditing({ kind: item.kind, item })}
                   onContextMenu={(e) => handleContextMenu(e, item)}
                 >
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{displayName(item)}</td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{KIND_LABELS[item.kind]}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.kind === "globalXp" ? t("gpo.powerOptions.globalXpName") : item.name}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{t(`gpo.powerOptions.kind.${item.kind}`)}</td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.order + 1}</td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{ACTION_LABELS[item.action]}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{t(`gpo.actions.${item.action}`)}</td>
                 </tr>
               ))}
             </tbody>

@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { DriverArch, WindowsDriverPackage } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel, WinSelect } from "../components/WindowsDialog";
@@ -7,6 +8,7 @@ import { useToastStore } from "../state/toastStore";
 
 /** Uploads a Windows driver package (.inf + associated files the admin already has) into this app's own driver store — see driver-upload.service.ts; this does NOT source drivers itself. */
 export function DriverUploadDialog({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation();
   const [files, setFiles] = useState<File[]>([]);
   const [arch, setArch] = useState<DriverArch>("x64");
   const [displayName, setDisplayName] = useState("");
@@ -22,7 +24,7 @@ export function DriverUploadDialog({ onDone }: { onDone: () => void }) {
       return api.upload<WindowsDriverPackage>("/api/print/drivers/upload", formData);
     },
     onSuccess: (pkg) => {
-      pushToast("success", `Treiber "${pkg.displayName}" hochgeladen.`);
+      pushToast("success", t("print.driverUploaded", { name: pkg.displayName }));
       queryClient.invalidateQueries({ queryKey: ["print-drivers"] });
       onDone();
     },
@@ -37,38 +39,37 @@ export function DriverUploadDialog({ onDone }: { onDone: () => void }) {
 
   return (
     <WindowsDialog
-      title="Treiber hochladen"
+      title={t("print.uploadDriver")}
       onClose={onDone}
       footer={
         <>
           <WindowsButton variant="primary" disabled={!hasInf || mutation.isPending} onClick={() => mutation.mutate()}>
-            Hochladen
+            {t("print.upload")}
           </WindowsButton>
-          <WindowsButton onClick={onDone}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onDone}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Wähle die .inf-Datei des Treibers zusammen mit allen dazugehörigen Dateien (DLLs, PPD, Hilfedatei usw.) aus. Diese App lädt
-          keine Treiber selbst herunter — es müssen bereits vorhandene Windows-Treiberdateien sein.
+          {t("print.driverUploadDescription")}
         </p>
         <div>
-          <WinLabel>Treiberdateien (.inf + zugehörige Dateien):</WinLabel>
+          <WinLabel>{t("print.driverFilesLabel")}</WinLabel>
           <input type="file" multiple onChange={handleFilesChange} className="block w-full text-sm text-slate-700 dark:text-slate-300" />
-          {files.length > 0 && !hasInf && <p className="mt-1 text-xs text-red-600 dark:text-red-400">Keine .inf-Datei in der Auswahl gefunden.</p>}
-          {files.length > 0 && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{files.length} Datei(en) ausgewählt.</p>}
+          {files.length > 0 && !hasInf && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{t("print.noInfFileSelected")}</p>}
+          {files.length > 0 && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t("print.filesSelected", { count: files.length })}</p>}
         </div>
         <div>
-          <WinLabel>Architektur:</WinLabel>
+          <WinLabel>{t("print.architecture")}</WinLabel>
           <WinSelect value={arch} onChange={(e) => setArch(e.target.value as DriverArch)}>
             <option value="x64">Windows x64</option>
-            <option value="W32X86">Windows NT x86</option>
+            <option value="W32X86">{t("print.windowsNtX86")}</option>
           </WinSelect>
         </div>
         <div>
-          <WinLabel>Anzeigename (optional):</WinLabel>
-          <WinInput value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="wird sonst aus der INF gelesen" />
+          <WinLabel>{t("print.displayNameOptional")}</WinLabel>
+          <WinInput value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder={t("print.readFromInfByDefault")} />
         </div>
       </div>
     </WindowsDialog>

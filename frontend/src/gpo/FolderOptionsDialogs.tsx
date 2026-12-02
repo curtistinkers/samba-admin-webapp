@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation } from "@tanstack/react-query";
 import type {
   GpoObject,
@@ -12,12 +13,13 @@ import { WindowsDialog, WindowsButton, WinInput, WinLabel, WinSelect, WinCheckbo
 import { useToastStore } from "../state/toastStore";
 
 function useSaveFolderOptions(gpo: GpoObject, uid: string | undefined, onSaved: () => void) {
+  const { t } = useTranslation();
   const pushToast = useToastStore((s) => s.push);
   return useMutation({
     mutationFn: (body: unknown) =>
       uid ? api.put(`/api/gpo/${gpo.guid}/folderoptions/${uid}`, body) : api.post(`/api/gpo/${gpo.guid}/folderoptions`, body),
     onSuccess: () => {
-      pushToast("success", uid ? "Ordneroption aktualisiert." : "Ordneroption erstellt.");
+      pushToast("success", uid ? t("gpo.folderOptions.updated") : t("gpo.folderOptions.created"));
       onSaved();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -36,6 +38,7 @@ export function GlobalFolderOptionsXpDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const [p, setP] = useState({
     noNetCrawling: item?.noNetCrawling ?? false,
     folderContentsInfoTip: item?.folderContentsInfoTip ?? true,
@@ -57,47 +60,47 @@ export function GlobalFolderOptionsXpDialog({
   });
   const saveMutation = useSaveFolderOptions(gpo, item?.uid, onSaved);
   type P = typeof p;
-  const cb = <K extends keyof P>(label: string, key: K) => (
-    <WinCheckbox label={label} checked={p[key] as boolean} onChange={(e) => setP({ ...p, [key]: e.target.checked })} />
+  const cb = <K extends keyof P>(key: K) => (
+    <WinCheckbox label={t(`gpo.folderOptions.labels.${String(key)}`)} checked={p[key] as boolean} onChange={(e) => setP({ ...p, [key]: e.target.checked })} />
   );
 
   return (
     <WindowsDialog
-      title="Eigenschaften für Ordneroptionen (Windows XP)"
+      title={t("gpo.folderOptions.xpTitle")}
       onClose={onClose}
       maxWidthClassName="max-w-lg"
       footer={
         <>
           <WindowsButton variant="primary" disabled={saveMutation.isPending} onClick={() => saveMutation.mutate({ kind: "globalXp", action: "U", ...p })}>
-            OK
+            {t("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="grid grid-cols-2 gap-2">
-        {cb("Netzwerkordner nicht durchsuchen", "noNetCrawling")}
-        {cb("QuickInfo mit Ordnerinhalt", "folderContentsInfoTip")}
-        {cb("Einfache Ordneransicht", "friendlyTree")}
-        {cb("Vollständigen Pfad in Adressleiste anzeigen", "fullPathAddress")}
-        {cb("Vollständigen Pfad in Titelleiste anzeigen", "fullPath")}
-        {cb("Miniaturansicht-Cache deaktivieren", "disableThumbnailCache")}
-        {cb("Dateierweiterungen ausblenden", "hideFileExt")}
-        {cb("Ordnerfenster in eigenem Prozess starten", "separateProcess")}
-        {cb("Geschützte Systemdateien anzeigen", "showSuperHidden")}
-        {cb("Klassische Ansicht verwenden", "classicViewState")}
-        {cb("Ordnerfenster einzeln merken", "persistBrowsers")}
-        {cb("Systemsteuerung im Ordnerfenster anzeigen", "showControlPanel")}
-        {cb("Verschlüsselte/komprimierte Dateien farbig", "showCompColor")}
-        {cb("QuickInfo für Dateien und Ordner anzeigen", "showInfoTip")}
-        {cb("Webansicht-Barrikade", "webViewBarricade")}
-        {cb("Einfache Dateifreigabe für Gastkonto erzwingen", "forceGuest")}
+        {cb("noNetCrawling")}
+        {cb("folderContentsInfoTip")}
+        {cb("friendlyTree")}
+        {cb("fullPathAddress")}
+        {cb("fullPath")}
+        {cb("disableThumbnailCache")}
+        {cb("hideFileExt")}
+        {cb("separateProcess")}
+        {cb("showSuperHidden")}
+        {cb("classicViewState")}
+        {cb("persistBrowsers")}
+        {cb("showControlPanel")}
+        {cb("showCompColor")}
+        {cb("showInfoTip")}
+        {cb("webViewBarricade")}
+        {cb("forceGuest")}
       </div>
       <div className="mt-3">
-        <WinLabel>Versteckte Dateien und Ordner:</WinLabel>
+        <WinLabel>{t("gpo.folderOptions.hiddenFiles")}</WinLabel>
         <WinSelect value={p.hidden} onChange={(e) => setP({ ...p, hidden: e.target.value as P["hidden"] })}>
-          <option value="SHOWALL">Alle Dateien und Ordner anzeigen</option>
-          <option value="HIDE">Ausgeblendete Dateien nicht anzeigen</option>
+          <option value="SHOWALL">{t("gpo.folderOptions.showAll")}</option>
+          <option value="HIDE">{t("gpo.folderOptions.hide")}</option>
         </WinSelect>
       </div>
     </WindowsDialog>
@@ -116,6 +119,7 @@ export function GlobalFolderOptionsVistaDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const [p, setP] = useState({
     alwaysShowIcons: item?.alwaysShowIcons ?? false,
     alwaysShowMenus: item?.alwaysShowMenus ?? false,
@@ -139,13 +143,13 @@ export function GlobalFolderOptionsVistaDialog({
   });
   const saveMutation = useSaveFolderOptions(gpo, item?.uid, onSaved);
   type P = typeof p;
-  const cb = <K extends keyof P>(label: string, key: K) => (
-    <WinCheckbox label={label} checked={p[key] as boolean} onChange={(e) => setP({ ...p, [key]: e.target.checked })} />
+  const cb = <K extends keyof P>(key: K) => (
+    <WinCheckbox label={t(`gpo.folderOptions.labels.${String(key)}`)} checked={p[key] as boolean} onChange={(e) => setP({ ...p, [key]: e.target.checked })} />
   );
 
   return (
     <WindowsDialog
-      title="Eigenschaften für Ordneroptionen (mind. Windows Vista)"
+      title={t("gpo.folderOptions.vistaTitle")}
       onClose={onClose}
       maxWidthClassName="max-w-lg"
       footer={
@@ -155,43 +159,43 @@ export function GlobalFolderOptionsVistaDialog({
             disabled={saveMutation.isPending}
             onClick={() => saveMutation.mutate({ kind: "globalVista", action: "U", ...p })}
           >
-            OK
+            {t("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="grid grid-cols-2 gap-2">
-        {cb("Symbole immer anzeigen, nie Miniaturansichten", "alwaysShowIcons")}
-        {cb("Menüleiste immer anzeigen", "alwaysShowMenus")}
-        {cb("Symbol auf Miniaturansichten anzeigen", "displayIconThumb")}
-        {cb("Dateigröße in Ordnertipps anzeigen", "displayFileSize")}
-        {cb("Einfache Ordneransicht im Navigationsbereich", "displaySimpleFolders")}
-        {cb("Vollständigen Pfad in Titelleiste anzeigen", "fullPath")}
-        {cb("Dateierweiterungen ausblenden", "hideFileExt")}
-        {cb("Geschützte Systemdateien anzeigen", "showSuperHidden")}
-        {cb("Ordnerfenster in eigenem Prozess starten", "separateProcess")}
-        {cb("Klassische Ansicht verwenden", "classicViewState")}
-        {cb("Ordnerfenster einzeln merken", "persistBrowsers")}
-        {cb("Laufwerksbuchstabe anzeigen", "showDriveLetter")}
-        {cb("Verschlüsselte/komprimierte Dateien farbig", "showCompColor")}
-        {cb("QuickInfo für Dateien und Ordner anzeigen", "showInfoTip")}
-        {cb("Popupbeschreibung für Ordner und Desktopelemente", "showPreviewHandlers")}
-        {cb("Kontrollkästchen zur Auswahl verwenden", "useCheckBoxes")}
-        {cb("Freigabeassistent verwenden", "useSharingWizard")}
+        {cb("alwaysShowIcons")}
+        {cb("alwaysShowMenus")}
+        {cb("displayIconThumb")}
+        {cb("displayFileSize")}
+        {cb("displaySimpleFolders")}
+        {cb("fullPath")}
+        {cb("hideFileExt")}
+        {cb("showSuperHidden")}
+        {cb("separateProcess")}
+        {cb("classicViewState")}
+        {cb("persistBrowsers")}
+        {cb("showDriveLetter")}
+        {cb("showCompColor")}
+        {cb("showInfoTip")}
+        {cb("showPreviewHandlers")}
+        {cb("useCheckBoxes")}
+        {cb("useSharingWizard")}
       </div>
       <div className="mt-3">
-        <WinLabel>Versteckte Dateien und Ordner:</WinLabel>
+        <WinLabel>{t("gpo.folderOptions.hiddenFiles")}</WinLabel>
         <WinSelect value={p.hidden} onChange={(e) => setP({ ...p, hidden: e.target.value as P["hidden"] })}>
-          <option value="SHOWALL">Alle Dateien und Ordner anzeigen</option>
-          <option value="HIDE">Ausgeblendete Dateien nicht anzeigen</option>
+          <option value="SHOWALL">{t("gpo.folderOptions.showAll")}</option>
+          <option value="HIDE">{t("gpo.folderOptions.hide")}</option>
         </WinSelect>
       </div>
       <div className="mt-3">
-        <WinLabel>Zur Auswahl eines Elements in Ansicht:</WinLabel>
+        <WinLabel>{t("gpo.folderOptions.selectItem")}</WinLabel>
         <WinSelect value={p.listViewTyping} onChange={(e) => setP({ ...p, listViewTyping: e.target.value as P["listViewTyping"] })}>
-          <option value="SELECT">Automatisch markieren</option>
-          <option value="TYPE">Zum Suchen in der Liste eingeben</option>
+          <option value="SELECT">{t("gpo.folderOptions.autoSelect")}</option>
+          <option value="TYPE">{t("gpo.folderOptions.typeToSearch")}</option>
         </WinSelect>
       </div>
     </WindowsDialog>
@@ -210,6 +214,7 @@ export function OpenWithDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const [fileExtension, setFileExtension] = useState(item?.fileExtension ?? "");
   const [applicationPath, setApplicationPath] = useState(item?.applicationPath ?? "");
   const [isDefault, setIsDefault] = useState(item?.default ?? true);
@@ -218,7 +223,7 @@ export function OpenWithDialog({
 
   return (
     <WindowsDialog
-      title="Eigenschaften für Öffnen mit"
+      title={t("gpo.folderOptions.openWithTitle")}
       onClose={onClose}
       footer={
         <>
@@ -227,22 +232,22 @@ export function OpenWithDialog({
             disabled={!valid || saveMutation.isPending}
             onClick={() => saveMutation.mutate({ kind: "openWith", action: "U", fileExtension, applicationPath, default: isDefault })}
           >
-            OK
+            {t("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Dateierweiterung:</WinLabel>
+          <WinLabel>{t("gpo.folderOptions.fileExtension")}</WinLabel>
           <WinInput value={fileExtension} onChange={(e) => setFileExtension(e.target.value)} placeholder="salt" autoFocus />
         </div>
         <div>
-          <WinLabel>Anwendungspfad:</WinLabel>
+          <WinLabel>{t("gpo.folderOptions.applicationPath")}</WinLabel>
           <WinInput value={applicationPath} onChange={(e) => setApplicationPath(e.target.value)} placeholder="notepad.exe" />
         </div>
-        <WinCheckbox label="Als Standardprogramm festlegen" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} />
+        <WinCheckbox label={t("gpo.folderOptions.setDefaultProgram")} checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} />
       </div>
     </WindowsDialog>
   );
@@ -260,6 +265,7 @@ export function FileTypeDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const [fileExt, setFileExt] = useState(item?.fileExt ?? "");
   const [application, setApplication] = useState(item?.application ?? "");
   const [appProgID, setAppProgID] = useState(item?.appProgID ?? "");
@@ -269,7 +275,7 @@ export function FileTypeDialog({
 
   return (
     <WindowsDialog
-      title="Eigenschaften für Dateizuordnung"
+      title={t("gpo.folderOptions.fileTypeTitle")}
       onClose={onClose}
       footer={
         <>
@@ -278,27 +284,27 @@ export function FileTypeDialog({
             disabled={!valid || saveMutation.isPending}
             onClick={() => saveMutation.mutate({ kind: "fileType", action: "U", fileExt, application, appProgID, configActions })}
           >
-            OK
+            {t("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Dateinamenerweiterung:</WinLabel>
+          <WinLabel>{t("gpo.folderOptions.fileExtension")}</WinLabel>
           <WinInput value={fileExt} onChange={(e) => setFileExt(e.target.value)} placeholder="salt" autoFocus />
         </div>
         <div>
-          <WinLabel>Anwendungsname (Anzeige):</WinLabel>
+          <WinLabel>{t("gpo.folderOptions.applicationName")}</WinLabel>
           <WinInput value={application} onChange={(e) => setApplication(e.target.value)} placeholder="ActiveMovie Control Object" />
         </div>
         <div>
-          <WinLabel>Programm-ID (ProgID):</WinLabel>
+          <WinLabel>{t("gpo.folderOptions.programId")}</WinLabel>
           <WinInput value={appProgID} onChange={(e) => setAppProgID(e.target.value)} placeholder="AMOVIE.ActiveMovie Control" />
         </div>
         <WinCheckbox
-          label="Aktionen (Öffnen, Bearbeiten, ...) konfigurieren"
+          label={t("gpo.folderOptions.configureActions")}
           checked={configActions}
           onChange={(e) => setConfigActions(e.target.checked)}
         />

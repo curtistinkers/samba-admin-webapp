@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GpoObject, GpoScript, ScriptEvent } from "@samba-admin/shared";
 import { api } from "../api/client";
@@ -6,19 +7,20 @@ import { useToastStore } from "../state/toastStore";
 
 const ScriptEditorDialog = lazy(() => import("./ScriptEditorDialog").then((m) => ({ default: m.ScriptEditorDialog })));
 
-const TABS_BY_SCOPE: Record<"machine" | "user", { event: ScriptEvent; label: string }[]> = {
+const TABS_BY_SCOPE: Record<"machine" | "user", { event: ScriptEvent }[]> = {
   machine: [
-    { event: "startup", label: "Start" },
-    { event: "shutdown", label: "Herunterfahren" },
+    { event: "startup" },
+    { event: "shutdown" },
   ],
   user: [
-    { event: "logon", label: "Anmelden" },
-    { event: "logoff", label: "Abmelden" },
+    { event: "logon" },
+    { event: "logoff" },
   ],
 };
 
 /** Mirrors real GPME's Richtlinien > Windows-Einstellungen > Skripte properties dialog (Startup/Shutdown or Logon/Logoff tabs), rendered inline like this app's other policy panels rather than as a popup. */
 export function ScriptsPanel({ gpo, scope }: { gpo: GpoObject; scope: "machine" | "user" }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
   const tabs = TABS_BY_SCOPE[scope];
@@ -35,7 +37,7 @@ export function ScriptsPanel({ gpo, scope }: { gpo: GpoObject; scope: "machine" 
   const deleteMutation = useMutation({
     mutationFn: (uid: string) => api.delete(`/api/gpo/${gpo.guid}/scripts/${scope}/${uid}`),
     onSuccess: () => {
-      pushToast("success", "Skript gelöscht.");
+      pushToast("success", t("gpo.scripts.deleted"));
       invalidate();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -52,10 +54,9 @@ export function ScriptsPanel({ gpo, scope }: { gpo: GpoObject; scope: "machine" 
           <line x1="7" y1="11" x2="11" y2="11" stroke="#4CAF50" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
         <div>
-          <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">Skripte</h3>
+          <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">{t("gpo.scripts.title")}</h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Skripte, die {scope === "machine" ? "beim Starten/Herunterfahren des Computers" : "bei An-/Abmeldung des Benutzers"} ausgeführt
-            werden.
+            {t(`gpo.scripts.description.${scope}`)}
           </p>
         </div>
       </div>
@@ -73,23 +74,23 @@ export function ScriptsPanel({ gpo, scope }: { gpo: GpoObject; scope: "machine" 
             }`}
             style={activeEvent === tab.event ? { marginBottom: -1 } : undefined}
           >
-            {tab.label}
+            {t(`gpo.scripts.events.${tab.event}`)}
           </button>
         ))}
       </div>
 
       <div className="flex-1 overflow-auto py-3">
         {query.isLoading ? (
-          <p className="p-4 text-sm text-slate-400">Lade…</p>
+          <p className="p-4 text-sm text-slate-400">{t("common.loading")}</p>
         ) : items.length === 0 ? (
-          <div className="flex h-32 items-center justify-center text-sm text-slate-400">Keine Skripte konfiguriert.</div>
+          <div className="flex h-32 items-center justify-center text-sm text-slate-400">{t("gpo.scripts.empty")}</div>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-300 dark:border-slate-600">
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Name</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Parameter</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Typ</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.name")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.scripts.parameters")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.type")}</th>
                 <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300"></th>
               </tr>
             </thead>
@@ -109,10 +110,10 @@ export function ScriptsPanel({ gpo, scope }: { gpo: GpoObject; scope: "machine" 
                       className="text-xs text-red-600 hover:underline dark:text-red-400"
                       onClick={(e) => {
                         e.stopPropagation();
-                        if (confirm(`Skript "${item.fileName}" wirklich entfernen?`)) deleteMutation.mutate(item.uid);
+                        if (confirm(t("gpo.scripts.confirmDelete", { name: item.fileName }))) deleteMutation.mutate(item.uid);
                       }}
                     >
-                      Entfernen
+                      {t("gpo.common.remove")}
                     </button>
                   </td>
                 </tr>
@@ -128,7 +129,7 @@ export function ScriptsPanel({ gpo, scope }: { gpo: GpoObject; scope: "machine" 
           onClick={() => setEditing({})}
           className="rounded-sm border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700"
         >
-          Hinzufügen...
+          {t("gpo.common.add")}
         </button>
       </div>
 

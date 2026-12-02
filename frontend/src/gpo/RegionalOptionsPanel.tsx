@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GpoObject, RegionalOptionsPreference } from "@samba-admin/shared";
 import { api } from "../api/client";
@@ -36,6 +37,7 @@ const DEFAULTS: Omit<RegionalOptionsPreference, "uid" | "order"> = {
 
 /** Mirrors real GPME's Einstellungen > Systemsteuerungseinstellungen > Regionale Einstellungen properties page (a singleton, unlike other preference lists). */
 export function RegionalOptionsPanel({ gpo }: { gpo: GpoObject }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
 
@@ -56,7 +58,7 @@ export function RegionalOptionsPanel({ gpo }: { gpo: GpoObject }) {
   const saveMutation = useMutation({
     mutationFn: () => api.put(`/api/gpo/${gpo.guid}/regionaloptions`, form),
     onSuccess: () => {
-      pushToast("success", "Regionale Einstellungen gespeichert.");
+      pushToast("success", t("gpo.regionalOptions.saved"));
       queryClient.invalidateQueries({ queryKey: ["gpp-regionaloptions", gpo.guid] });
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -65,17 +67,17 @@ export function RegionalOptionsPanel({ gpo }: { gpo: GpoObject }) {
   const deleteMutation = useMutation({
     mutationFn: () => api.delete(`/api/gpo/${gpo.guid}/regionaloptions`),
     onSuccess: () => {
-      pushToast("success", "Regionale Einstellungen entfernt.");
+      pushToast("success", t("gpo.regionalOptions.removed"));
       setForm(DEFAULTS);
       queryClient.invalidateQueries({ queryKey: ["gpp-regionaloptions", gpo.guid] });
     },
     onError: (err) => pushToast("error", (err as Error).message),
   });
 
-  function field(label: string, key: keyof typeof form, type: "text" | "number" = "text") {
+  function field(key: keyof typeof form, type: "text" | "number" = "text") {
     return (
       <div>
-        <WinLabel>{label}:</WinLabel>
+        <WinLabel>{t(`gpo.regionalOptions.fields.${key}`)}</WinLabel>
         <WinInput
           type={type}
           value={form[key] as string | number}
@@ -86,58 +88,58 @@ export function RegionalOptionsPanel({ gpo }: { gpo: GpoObject }) {
   }
 
   if (query.isLoading) {
-    return <p className="p-4 text-sm text-slate-400">Lade…</p>;
+    return <p className="p-4 text-sm text-slate-400">{t("common.loading")}</p>;
   }
 
   return (
     <div className="flex h-full flex-col overflow-auto">
       <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-700">
         <div>
-          <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">Regionale Einstellungen</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Gebietsschema für Benutzer.</p>
+          <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">{t("gpo.regionalOptions.title")}</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t("gpo.regionalOptions.description")}</p>
         </div>
         <div className="flex gap-2">
           {query.data && (
             <WindowsButton onClick={() => deleteMutation.mutate()} disabled={deleteMutation.isPending}>
-              Entfernen
+              {t("gpo.common.remove")}
             </WindowsButton>
           )}
           <WindowsButton variant="primary" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
-            Speichern
+            {t("gpo.common.save")}
           </WindowsButton>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 py-4">
-        {field("Gebietsschema-ID", "localeId", "number")}
-        {field("Gebietsschema-Name", "localeName")}
-        <div className="col-span-2 mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">Zahlen</div>
-        {field("Dezimalsymbol", "numDeciSymbol")}
-        {field("Nachkommastellen", "numNumDecimals", "number")}
-        {field("Gruppierungssymbol", "numGrpSymbol")}
-        {field("Ziffemgruppierung", "numDigitGrpFmt")}
-        {field("Negatives Vorzeichen", "numNegSymbol")}
-        {field("Negativformat", "numNegFormat", "number")}
-        {field("Listentrennzeichen", "numListSeparator")}
-        {field("Maßeinheit (0=metrisch, 1=US)", "numMeasurement", "number")}
-        <div className="col-span-2 mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">Währung</div>
-        {field("Währungssymbol", "currSymbol")}
-        {field("Positivformat", "currPosFormat", "number")}
-        {field("Negativformat", "currNegFormat", "number")}
-        {field("Dezimalsymbol", "currDeciSymbol")}
-        {field("Nachkommastellen", "currNumDecimals", "number")}
-        {field("Gruppierungssymbol", "currGrpSymbol")}
-        {field("Ziffemgruppierung", "currDigitGrpFmt")}
-        <div className="col-span-2 mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">Uhrzeit</div>
-        {field("Zeitformat", "timeFormat")}
-        {field("Trennzeichen", "timeSeparator")}
-        {field("AM-Symbol", "timeAmSymbol")}
-        {field("PM-Symbol", "timePmSymbol")}
-        <div className="col-span-2 mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">Datum</div>
-        {field("Kurzes Datumsformat", "dateShortFormat")}
-        {field("Trennzeichen", "dateSeparator")}
-        {field("Langes Datumsformat", "dateLongFormat")}
-        {field("Jahr-Interpretationsgrenze", "dateInterpretYearMax", "number")}
+        {field("localeId", "number")}
+        {field("localeName")}
+        <div className="col-span-2 mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">{t("gpo.regionalOptions.numbers")}</div>
+        {field("numDeciSymbol")}
+        {field("numNumDecimals", "number")}
+        {field("numGrpSymbol")}
+        {field("numDigitGrpFmt")}
+        {field("numNegSymbol")}
+        {field("numNegFormat", "number")}
+        {field("numListSeparator")}
+        {field("numMeasurement", "number")}
+        <div className="col-span-2 mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">{t("gpo.regionalOptions.currency")}</div>
+        {field("currSymbol")}
+        {field("currPosFormat", "number")}
+        {field("currNegFormat", "number")}
+        {field("currDeciSymbol")}
+        {field("currNumDecimals", "number")}
+        {field("currGrpSymbol")}
+        {field("currDigitGrpFmt")}
+        <div className="col-span-2 mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">{t("gpo.regionalOptions.time")}</div>
+        {field("timeFormat")}
+        {field("timeSeparator")}
+        {field("timeAmSymbol")}
+        {field("timePmSymbol")}
+        <div className="col-span-2 mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">{t("gpo.regionalOptions.date")}</div>
+        {field("dateShortFormat")}
+        {field("dateSeparator")}
+        {field("dateLongFormat")}
+        {field("dateInterpretYearMax", "number")}
       </div>
     </div>
   );

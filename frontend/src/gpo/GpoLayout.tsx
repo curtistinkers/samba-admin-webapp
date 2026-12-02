@@ -1,4 +1,5 @@
 import { useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GpoObject, DomainInfo, GpoLink, GpoOuTreeNode } from "@samba-admin/shared";
 import { api, encodeDn } from "../api/client";
@@ -27,6 +28,7 @@ type TreeNode =
   | { type: "gpo-results" };
 
 export function GpoLayout() {
+  const { t } = useTranslation();
   const { width: treeWidth, onResizeMouseDown } = useResizablePane("gpo-layout-tree-width", 288, 220, 640);
   const [selectedNode, setSelectedNode] = useState<TreeNode | null>(null);
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set(["forest", "domain"]));
@@ -50,7 +52,7 @@ export function GpoLayout() {
   const deleteGpoMutation = useMutation({
     mutationFn: (guid: string) => api.delete(`/api/gpo/${guid}`),
     onSuccess: () => {
-      pushToast("success", "Gruppenrichtlinienobjekt gelöscht.");
+      pushToast("success", t("gpo.layout.deleted"));
       queryClient.invalidateQueries({ queryKey: ["gpo-list"] });
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -104,24 +106,24 @@ export function GpoLayout() {
     ? undefined
     : menu.kind === "gpo-container"
       ? [
-          { label: "Neu", children: [{ label: "Gruppenrichtlinienobjekt...", onClick: () => setShowCreateDialog(true) }] },
+          { label: t("gpo.layout.new"), children: [{ label: t("gpo.layout.groupPolicyObject"), onClick: () => setShowCreateDialog(true) }] },
           { separator: true },
-          { label: "Wiederherstellen...", onClick: () => setShowRestoreDialog(true) },
+          { label: t("gpo.layout.restore"), onClick: () => setShowRestoreDialog(true) },
         ]
       : menu.kind === "ou"
         ? [
-            { label: "Gruppenrichtlinienobjekt hier erstellen und verknüpfen...", onClick: () => setCreateAndLinkOu(menu.ou!) },
-            { label: "Vorhandenes Gruppenrichtlinienobjekt verknüpfen...", onClick: () => setLinkExistingOu(menu.ou!) },
+            { label: t("gpo.layout.createAndLinkHere"), onClick: () => setCreateAndLinkOu(menu.ou!) },
+            { label: t("gpo.layout.linkExisting"), onClick: () => setLinkExistingOu(menu.ou!) },
           ]
         : [
-            { label: "Kopieren...", onClick: () => setCopyGpoTarget(menu.gpo!) },
-            { label: "Sichern...", onClick: () => (window.location.href = `/api/gpo/${menu.gpo!.guid}/backup`) },
+            { label: t("gpo.layout.copy"), onClick: () => setCopyGpoTarget(menu.gpo!) },
+            { label: t("gpo.layout.backup"), onClick: () => (window.location.href = `/api/gpo/${menu.gpo!.guid}/backup`) },
             { separator: true },
             {
-              label: "Löschen",
+              label: t("gpo.layout.delete"),
               danger: true,
               onClick: () => {
-                if (confirm(`"${menu.gpo!.displayName}" wirklich löschen?`)) deleteGpoMutation.mutate(menu.gpo!.guid);
+                if (confirm(t("gpo.layout.confirmDelete", { name: menu.gpo!.displayName }))) deleteGpoMutation.mutate(menu.gpo!.guid);
               },
             },
           ];
@@ -135,12 +137,12 @@ export function GpoLayout() {
       {/* Left tree panel */}
       <aside style={{ width: treeWidth }} className="shrink-0 overflow-y-auto border-r border-slate-200 p-2 dark:border-slate-800">
         <h2 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          Gruppenrichtlinienverwaltung
+          {t("gpo.layout.title")}
         </h2>
 
         {/* Forest root */}
         <TreeViewItem
-          label={domain ? `Gesamtstruktur: ${domain.dnsName}` : "Gesamtstruktur"}
+          label={domain ? t("gpo.layout.forestName", { name: domain.dnsName }) : t("gpo.layout.forest")}
           type="forest"
           expanded={expandedNodes.has("forest")}
           onToggle={() => toggleExpand("forest")}
@@ -153,7 +155,7 @@ export function GpoLayout() {
           <>
             {/* Domains node */}
             <TreeViewItem
-              label="Domänen"
+              label={t("gpo.layout.domains")}
               type="domains"
               expanded={expandedNodes.has("domain")}
               onToggle={() => toggleExpand("domain")}
@@ -190,13 +192,13 @@ export function GpoLayout() {
 
                     {/* GPOs container */}
                     <TreeViewItem
-                      label="Gruppenrichtlinienobjekte"
+                      label={t("gpo.layout.gpoContainer")}
                       type="gpo-container"
                       expanded={expandedNodes.has("gpos")}
                       onToggle={() => toggleExpand("gpos")}
-                      onSelect={() => setSelectedNode({ type: "container", name: "Gruppenrichtlinienobjekte" })}
+                      onSelect={() => setSelectedNode({ type: "container", name: "gpos" })}
                       onContextMenu={(e) => handleGpoContextMenu(e, "gpo-container")}
-                      selected={selectedNode?.type === "container" && selectedNode.name === "Gruppenrichtlinienobjekte"}
+                      selected={selectedNode?.type === "container" && selectedNode.name === "gpos"}
                       depth={3}
                     />
 
@@ -236,7 +238,7 @@ export function GpoLayout() {
 
             {/* Standorte */}
             <TreeViewItem
-              label="Standorte"
+              label={t("gpo.layout.sites")}
               type="sites"
               expanded={expandedNodes.has("sites")}
               onToggle={() => toggleExpand("sites")}
@@ -247,7 +249,7 @@ export function GpoLayout() {
 
             {/* GPO Modeling */}
             <TreeViewItem
-              label="Gruppenrichtlinienmodellierung"
+              label={t("gpo.modeling.title")}
               type="gpo-modeling"
               expanded={expandedNodes.has("gpo-modeling")}
               onToggle={() => toggleExpand("gpo-modeling")}
@@ -258,7 +260,7 @@ export function GpoLayout() {
 
             {/* GPO Results */}
             <TreeViewItem
-              label="Gruppenrichtlinienergebnisse"
+              label={t("gpo.results.title")}
               type="gpo-results"
               expanded={expandedNodes.has("gpo-results")}
               onToggle={() => toggleExpand("gpo-results")}
@@ -279,26 +281,23 @@ export function GpoLayout() {
         ) : selectedNode?.type === "domain-root" ? (
           <DomainContentView domain={domain!} gpos={gpos} ous={ous} />
         ) : selectedNode?.type === "container" ? (
-          <ContainerContentView name={selectedNode.name} gpos={gpos} />
+          <ContainerContentView gpos={gpos} />
         ) : selectedNode?.type === "gpo-modeling" ? (
           <GpoModelingView />
         ) : selectedNode?.type === "gpo-results" ? (
           <div className="max-w-2xl space-y-2">
-            <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200">Gruppenrichtlinienergebnisse</h2>
+            <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200">{t("gpo.results.title")}</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Diese Funktion fragt in echtem GPMC die tatsächlich zuletzt angewendeten Richtlinien direkt vom Zielcomputer ab
-              (über dessen lokale WMI/RSoP-Daten). Diese Web-Oberfläche läuft auf einem Linux-basierten Samba-Server und hat
-              keinen Zugriffsweg auf die WMI-Daten eines entfernten Windows-Clients — dafür bräuchte es eine Windows-seitige
-              Komponente (z. B. eine Remote-WMI-Abfrage), die hier nicht existiert. Nutze stattdessen die
-              Gruppenrichtlinienmodellierung für eine reine AD-basierte Simulation, oder führe{" "}
-              <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">gpresult /r</code> direkt auf dem Zielcomputer aus.
+              {t("gpo.results.descriptionBefore")}
+              <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">gpresult /r</code>
+              {t("gpo.results.descriptionAfter")}
             </p>
           </div>
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-slate-400">
             <div className="text-center">
-              <p className="text-lg font-medium text-slate-500 dark:text-slate-400">Gruppenrichtlinienverwaltung</p>
-              <p className="mt-2">Wähle einen Knoten in der Baumansicht aus.</p>
+              <p className="text-lg font-medium text-slate-500 dark:text-slate-400">{t("gpo.layout.title")}</p>
+              <p className="mt-2">{t("gpo.layout.selectTreeNode")}</p>
             </div>
           </div>
         )}
@@ -617,28 +616,30 @@ function DomainContentView({
   gpos: GpoObject[];
   ous: { dn: string; name: string }[];
 }) {
+  const { t } = useTranslation();
+
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200">Domäne: {domain.dnsName}</h2>
+      <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200">{t("gpo.layout.domainName", { name: domain.dnsName })}</h2>
 
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="text-xs font-medium text-slate-500 dark:text-slate-400">DNS-Name</label>
+          <label className="text-xs font-medium text-slate-500 dark:text-slate-400">{t("gpo.layout.dnsName")}</label>
           <p className="text-sm text-slate-700 dark:text-slate-300">{domain.dnsName}</p>
         </div>
         <div>
-          <label className="text-xs font-medium text-slate-500 dark:text-slate-400">NetBIOS-Name</label>
+          <label className="text-xs font-medium text-slate-500 dark:text-slate-400">{t("gpo.layout.netbiosName")}</label>
           <p className="text-sm text-slate-700 dark:text-slate-300">{domain.netbiosName}</p>
         </div>
       </div>
 
       <div>
-        <h3 className="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">Gruppenrichtlinienobjekte ({gpos.length})</h3>
+        <h3 className="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">{t("gpo.layout.groupPolicyObjects", { count: gpos.length })}</h3>
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-200 dark:border-slate-800">
-              <th className="px-2 py-1 text-left font-medium text-slate-500 dark:text-slate-400">Name</th>
-              <th className="px-2 py-1 text-left font-medium text-slate-500 dark:text-slate-400">Beschreibung</th>
+              <th className="px-2 py-1 text-left font-medium text-slate-500 dark:text-slate-400">{t("gpo.layout.name")}</th>
+              <th className="px-2 py-1 text-left font-medium text-slate-500 dark:text-slate-400">{t("gpo.layout.description")}</th>
             </tr>
           </thead>
           <tbody>
@@ -655,16 +656,18 @@ function DomainContentView({
   );
 }
 
-function ContainerContentView({ name, gpos }: { name: string; gpos: GpoObject[] }) {
+function ContainerContentView({ gpos }: { gpos: GpoObject[] }) {
+  const { t } = useTranslation();
+
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200">{name}</h2>
+      <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200">{t("gpo.layout.gpoContainer")}</h2>
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-slate-200 dark:border-slate-800">
-            <th className="px-2 py-1 text-left font-medium text-slate-500 dark:text-slate-400">Name</th>
+            <th className="px-2 py-1 text-left font-medium text-slate-500 dark:text-slate-400">{t("gpo.layout.name")}</th>
             <th className="px-2 py-1 text-left font-medium text-slate-500 dark:text-slate-400">GUID</th>
-            <th className="px-2 py-1 text-left font-medium text-slate-500 dark:text-slate-400">Erstellt</th>
+            <th className="px-2 py-1 text-left font-medium text-slate-500 dark:text-slate-400">{t("gpo.layout.created")}</th>
           </tr>
         </thead>
         <tbody>

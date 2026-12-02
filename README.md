@@ -129,7 +129,9 @@ npm run dev:frontend   # Vite dev server
 ```
 
 `npm run typecheck` and `npm run build` run across all three workspaces
-(`shared`, `backend`, `frontend`).
+(`shared`, `backend`, `frontend`). Run `npm run check:i18n` to verify that
+English and German locale keys stay in sync and that static translation calls
+refer to defined keys.
 
 ## License
 

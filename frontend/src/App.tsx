@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { LoginResponse, MeResponse, SetupStateResponse } from "@samba-admin/shared";
 import { api } from "./api/client";
 import { Wizard } from "./wizard/Wizard";
@@ -10,8 +11,14 @@ import { Spinner } from "./components/Spinner";
 type Route = "loading" | "wizard" | "login" | "app";
 
 export function App() {
+  const { i18n, t } = useTranslation();
   const [route, setRoute] = useState<Route>("loading");
   const [username, setUsername] = useState<string>();
+
+  useEffect(() => {
+    document.title = t("app.title");
+    document.documentElement.lang = i18n.resolvedLanguage ?? i18n.language;
+  }, [i18n.language, i18n.resolvedLanguage, t]);
 
   async function bootstrap() {
     const state = await api.get<SetupStateResponse>("/api/setup/state");

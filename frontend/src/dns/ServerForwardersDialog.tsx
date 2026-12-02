@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { WindowsDialog, WindowsButton, WinLabel, WinTextarea } from "../components/WindowsDialog";
 import { api } from "../api/client";
 import { useToastStore } from "../state/toastStore";
 
 /** Mirrors real DNS-Manager's Server-Eigenschaften > Weiterleitungen tab. */
 export function ServerForwardersDialog({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
   const [text, setText] = useState("");
@@ -26,7 +28,7 @@ export function ServerForwardersDialog({ onDone }: { onDone: () => void }) {
         ips: text.split("\n").map((s) => s.trim()).filter(Boolean),
       }),
     onSuccess: () => {
-      pushToast("success", "Weiterleitungen gespeichert. Ein Neustart des DNS-Dienstes ist nötig, damit die Änderung wirksam wird.");
+      pushToast("success", t("dns.forwardersSaved"));
       queryClient.invalidateQueries({ queryKey: ["dns-forwarders"] });
       setJustSaved(true);
     },
@@ -36,7 +38,7 @@ export function ServerForwardersDialog({ onDone }: { onDone: () => void }) {
   const restartMutation = useMutation({
     mutationFn: () => api.post("/api/dns/server/restart"),
     onSuccess: () => {
-      pushToast("success", "Samba-Dienst neu gestartet.");
+      pushToast("success", t("dns.sambaRestarted"));
       setJustSaved(false);
       onDone();
     },
@@ -45,35 +47,34 @@ export function ServerForwardersDialog({ onDone }: { onDone: () => void }) {
 
   return (
     <WindowsDialog
-      title="Server-Eigenschaften — Weiterleitungen"
+      title={t("dns.serverForwardersTitle")}
       onClose={onDone}
       footer={
         <>
           <WindowsButton type="button" variant="primary" disabled={saveMutation.isPending} onClick={() => saveMutation.mutate()}>
-            {saveMutation.isPending ? "Wird gespeichert…" : "OK"}
+            {saveMutation.isPending ? t("dns.saving") : "OK"}
           </WindowsButton>
           <WindowsButton type="button" onClick={onDone}>
-            Abbrechen
+            {t("common.cancel")}
           </WindowsButton>
         </>
       }
     >
       <div className="space-y-3 text-sm">
         <div>
-          <WinLabel>IP-Adressen der Weiterleitungsserver (eine pro Zeile):</WinLabel>
+          <WinLabel>{t("dns.forwarderAddresses")}</WinLabel>
           <WinTextarea value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder="8.8.8.8" />
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Samba liest diese Einstellung nur beim Start des DNS-Dienstes — Änderungen brauchen einen Neustart, um wirksam zu werden. Das
-          unterbricht kurzzeitig alle AD/LDAP/DNS-Verbindungen.
+          {t("dns.forwardersRestartNotice")}
         </p>
         {justSaved && (
           <div className="rounded-sm border border-amber-300 bg-amber-50 p-2 dark:border-amber-700 dark:bg-amber-950">
             <p className="mb-2 text-xs text-amber-800 dark:text-amber-200">
-              Gespeichert, aber noch nicht aktiv. Jetzt neu starten?
+              {t("dns.savedNotActive")}
             </p>
             <WindowsButton type="button" disabled={restartMutation.isPending} onClick={() => restartMutation.mutate()}>
-              {restartMutation.isPending ? "Wird neu gestartet…" : "Dienst jetzt neu starten"}
+              {restartMutation.isPending ? t("dns.restarting") : t("dns.restartServiceNow")}
             </WindowsButton>
           </div>
         )}

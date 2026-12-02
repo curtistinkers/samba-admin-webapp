@@ -1,15 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { CupsPrinterSummary, UpdateCupsPrinterRequest, WindowsDriverPackage } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel, WinSelect, WinCheckbox, type WinTab } from "../components/WindowsDialog";
 import { useToastStore } from "../state/toastStore";
 import { DriverUploadDialog } from "./DriverUploadDialog";
-
-const TABS: WinTab[] = [
-  { id: "general", label: "Allgemein" },
-  { id: "driver", label: "Treiber" },
-];
 
 /** Mirrors a real printer's Properties dialog — General tab (device/location/shared) + a Driver tab distinct from any CUPS-side PPD concern (see shared/src/types/print.ts). */
 export function PrinterPropertiesDialog({
@@ -21,6 +17,7 @@ export function PrinterPropertiesDialog({
   drivers: WindowsDriverPackage[];
   onDone: () => void;
 }) {
+  const { t } = useTranslation();
   const [tab, setTab] = useState("general");
   const [deviceUri, setDeviceUri] = useState(printer.deviceUri);
   const [location, setLocation] = useState(printer.location ?? "");
@@ -43,7 +40,7 @@ export function PrinterPropertiesDialog({
       return api.put(`/api/print/printers/${encodeURIComponent(printer.name)}`, body);
     },
     onSuccess: () => {
-      pushToast("success", "Drucker aktualisiert.");
+      pushToast("success", t("print.printerUpdated"));
       queryClient.invalidateQueries({ queryKey: ["print-printers"] });
       onDone();
     },
@@ -53,18 +50,23 @@ export function PrinterPropertiesDialog({
   const assignDriverMutation = useMutation({
     mutationFn: () => api.post(`/api/print/printers/${encodeURIComponent(printer.name)}/driver`, { driverId: selectedDriverId }),
     onSuccess: () => {
-      pushToast("success", "Treiber zugewiesen.");
+      pushToast("success", t("print.driverAssigned"));
       queryClient.invalidateQueries({ queryKey: ["print-printers"] });
       queryClient.invalidateQueries({ queryKey: ["print-drivers"] });
     },
     onError: (err) => pushToast("error", (err as Error).message),
   });
 
+  const tabs: WinTab[] = [
+    { id: "general", label: t("print.general") },
+    { id: "driver", label: t("print.driver") },
+  ];
+
   return (
     <WindowsDialog
-      title={`Eigenschaften: ${printer.name}`}
+      title={t("print.propertiesTitle", { name: printer.name })}
       onClose={onDone}
-      tabs={TABS}
+      tabs={tabs}
       activeTab={tab}
       onTabChange={setTab}
       footer={
@@ -73,41 +75,40 @@ export function PrinterPropertiesDialog({
             <WindowsButton variant="primary" disabled={saveMutation.isPending} onClick={() => saveMutation.mutate()}>
               OK
             </WindowsButton>
-            <WindowsButton onClick={onDone}>Abbrechen</WindowsButton>
+            <WindowsButton onClick={onDone}>{t("common.cancel")}</WindowsButton>
           </>
         ) : (
-          <WindowsButton onClick={onDone}>Schließen</WindowsButton>
+          <WindowsButton onClick={onDone}>{t("common.close")}</WindowsButton>
         )
       }
     >
       {tab === "general" && (
         <div className="space-y-3">
           <div>
-            <WinLabel>Gerätepfad (URI):</WinLabel>
+            <WinLabel>{t("print.devicePathUri")}</WinLabel>
             <WinInput value={deviceUri} onChange={(e) => setDeviceUri(e.target.value)} />
           </div>
           <div>
-            <WinLabel>Standort:</WinLabel>
+            <WinLabel>{t("print.location")}</WinLabel>
             <WinInput value={location} onChange={(e) => setLocation(e.target.value)} />
           </div>
           <div>
-            <WinLabel>Kommentar:</WinLabel>
+            <WinLabel>{t("print.comment")}</WinLabel>
             <WinInput value={comment} onChange={(e) => setComment(e.target.value)} />
           </div>
-          <WinCheckbox label="Freigeben" checked={shared} onChange={(e) => setShared(e.target.checked)} />
+          <WinCheckbox label={t("print.share")} checked={shared} onChange={(e) => setShared(e.target.checked)} />
         </div>
       )}
 
       {tab === "driver" && (
         <div className="space-y-3">
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Ordnet diesem Drucker einen hochgeladenen Windows-Treiber zu, damit Windows-Clients ihn per Point-and-Print automatisch
-            installieren.
+            {t("print.assignDriverDescription")}
           </p>
           <div>
-            <WinLabel>Windows-Treiber:</WinLabel>
+            <WinLabel>{t("print.windowsDriver")}</WinLabel>
             <WinSelect value={selectedDriverId} onChange={(e) => setSelectedDriverId(e.target.value)}>
-              <option value="">Kein Treiber</option>
+              <option value="">{t("print.noDriver")}</option>
               {(driversQuery.data ?? []).map((d) => (
                 <option key={d.driverId} value={d.driverId}>
                   {d.displayName} ({d.arch})
@@ -117,9 +118,9 @@ export function PrinterPropertiesDialog({
           </div>
           <div className="flex gap-2">
             <WindowsButton variant="primary" disabled={!selectedDriverId || assignDriverMutation.isPending} onClick={() => assignDriverMutation.mutate()}>
-              Zuweisen
+              {t("print.assign")}
             </WindowsButton>
-            <WindowsButton onClick={() => setShowUpload(true)}>Treiber hochladen...</WindowsButton>
+            <WindowsButton onClick={() => setShowUpload(true)}>{t("print.uploadDriver")}</WindowsButton>
           </div>
         </div>
       )}

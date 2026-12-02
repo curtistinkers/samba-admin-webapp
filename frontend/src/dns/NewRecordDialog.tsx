@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { DnsRecordType } from "@samba-admin/shared";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel } from "../components/WindowsDialog";
 import { api } from "../api/client";
@@ -7,16 +8,16 @@ import { useToastStore } from "../state/toastStore";
 import { emptyRecordFieldState, buildFieldsPayload, isRecordFieldStateValid } from "./dnsRecordFields";
 import { RecordFieldsInputs } from "./RecordFieldsInputs";
 
-const TYPE_TITLES: Record<DnsRecordType, string> = {
-  A: "Neuer Host (A)",
-  AAAA: "Neuer Host (AAAA)",
-  CNAME: "Neuer Alias (CNAME)",
-  MX: "Neuer Mailaustausch (MX)",
-  NS: "Neuer Namenserver (NS)",
-  PTR: "Neuer Zeiger (PTR)",
-  SRV: "Neuer Dienst (SRV)",
-  TXT: "Neuer Texteintrag (TXT)",
-  SOA: "Autorität (SOA)",
+const TYPE_TITLE_KEYS: Record<DnsRecordType, string> = {
+  A: "dns.newA",
+  AAAA: "dns.newAAAA",
+  CNAME: "dns.newCNAME",
+  MX: "dns.newMX",
+  NS: "dns.newNS",
+  PTR: "dns.newPTR",
+  SRV: "dns.newSRV",
+  TXT: "dns.newTXT",
+  SOA: "dns.newSOA",
 };
 
 function combineName(name: string, parentFullName: string): string {
@@ -37,6 +38,7 @@ export function NewRecordDialog({
   type: DnsRecordType;
   onDone: () => void;
 }) {
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const [fields, setFields] = useState(emptyRecordFieldState);
 
@@ -51,7 +53,7 @@ export function NewRecordDialog({
         fields: buildFieldsPayload(type, fields),
       }),
     onSuccess: () => {
-      pushToast("success", "Eintrag erstellt.");
+      pushToast("success", t("dns.recordCreated"));
       queryClient.invalidateQueries({ queryKey: ["dns-node"] });
       onDone();
     },
@@ -62,22 +64,22 @@ export function NewRecordDialog({
 
   return (
     <WindowsDialog
-      title={TYPE_TITLES[type]}
+      title={t(TYPE_TITLE_KEYS[type])}
       onClose={mutation.isPending ? () => {} : onDone}
       footer={
         <>
           <WindowsButton type="button" variant="primary" disabled={!valid || mutation.isPending} onClick={() => mutation.mutate()}>
-            {mutation.isPending ? "Wird erstellt…" : "OK"}
+            {mutation.isPending ? t("dns.creating") : "OK"}
           </WindowsButton>
           <WindowsButton type="button" disabled={mutation.isPending} onClick={onDone}>
-            Abbrechen
+            {t("common.cancel")}
           </WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Name (verwendet übergeordnete Domäne, falls leer):</WinLabel>
+          <WinLabel>{t("dns.recordNameLabel")}</WinLabel>
           <WinInput value={name} onChange={(e) => setName(e.target.value)} placeholder="@" autoFocus />
         </div>
         <RecordFieldsInputs type={type} state={fields} onChange={(patch) => setFields((f) => ({ ...f, ...patch }))} />

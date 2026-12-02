@@ -1,4 +1,5 @@
 import type { DnsRecordType } from "@samba-admin/shared";
+import { useTranslation } from "react-i18next";
 import { WinInput, WinLabel, WinTextarea } from "../components/WindowsDialog";
 import type { RecordFieldState } from "./dnsRecordFields";
 
@@ -12,11 +13,12 @@ export function RecordFieldsInputs({
   state: RecordFieldState;
   onChange: (patch: Partial<RecordFieldState>) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <>
       {(type === "A" || type === "AAAA") && (
         <div>
-          <WinLabel>{type === "A" ? "IP-Adresse (IPv4):" : "IP-Adresse (IPv6):"}</WinLabel>
+          <WinLabel>{type === "A" ? t("dns.ipv4Address") : t("dns.ipv6Address")}</WinLabel>
           <WinInput
             value={state.address}
             onChange={(e) => onChange({ address: e.target.value })}
@@ -27,7 +29,7 @@ export function RecordFieldsInputs({
 
       {(type === "CNAME" || type === "NS" || type === "PTR") && (
         <div>
-          <WinLabel>Vollqualifizierter Zielname (FQDN):</WinLabel>
+          <WinLabel>{t("dns.fqdnTargetName")}</WinLabel>
           <WinInput value={state.target} onChange={(e) => onChange({ target: e.target.value })} placeholder="ziel.beispiel.local" />
         </div>
       )}
@@ -35,11 +37,11 @@ export function RecordFieldsInputs({
       {type === "MX" && (
         <>
           <div>
-            <WinLabel>FQDN des Mailservers:</WinLabel>
+            <WinLabel>{t("dns.mailServerFqdn")}</WinLabel>
             <WinInput value={state.target} onChange={(e) => onChange({ target: e.target.value })} placeholder="mail.beispiel.local" />
           </div>
           <div>
-            <WinLabel>Priorität:</WinLabel>
+            <WinLabel>{t("dns.priority")}</WinLabel>
             <WinInput type="number" value={state.preference} onChange={(e) => onChange({ preference: e.target.value })} />
           </div>
         </>
@@ -48,20 +50,20 @@ export function RecordFieldsInputs({
       {type === "SRV" && (
         <>
           <div>
-            <WinLabel>Zielhost:</WinLabel>
+            <WinLabel>{t("dns.targetHost")}</WinLabel>
             <WinInput value={state.target} onChange={(e) => onChange({ target: e.target.value })} placeholder="host.beispiel.local" />
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <WinLabel>Port:</WinLabel>
+              <WinLabel>{t("dns.port")}</WinLabel>
               <WinInput type="number" value={state.port} onChange={(e) => onChange({ port: e.target.value })} />
             </div>
             <div>
-              <WinLabel>Priorität:</WinLabel>
+              <WinLabel>{t("dns.priority")}</WinLabel>
               <WinInput type="number" value={state.priority} onChange={(e) => onChange({ priority: e.target.value })} />
             </div>
             <div>
-              <WinLabel>Gewichtung:</WinLabel>
+              <WinLabel>{t("dns.weight")}</WinLabel>
               <WinInput type="number" value={state.weight} onChange={(e) => onChange({ weight: e.target.value })} />
             </div>
           </div>
@@ -70,7 +72,7 @@ export function RecordFieldsInputs({
 
       {type === "TXT" && (
         <div>
-          <WinLabel>Text (eine Zeichenfolge pro Zeile):</WinLabel>
+          <WinLabel>{t("dns.textRecordLabel")}</WinLabel>
           <WinTextarea value={state.txtValue} onChange={(e) => onChange({ txtValue: e.target.value })} rows={4} />
         </div>
       )}

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { DirectoryObjectSummary, TreeNode } from "@samba-admin/shared";
 import { api, encodeDn } from "../api/client";
 import { Button } from "../components/Button";
@@ -36,6 +37,7 @@ function PickerNode({ node, depth, selected, onSelect }: { node: TreeNode; depth
 }
 
 export function MoveObjectDialog({ object, onClose }: { object: DirectoryObjectSummary; onClose: () => void }) {
+  const { t } = useTranslation();
   const [targetDn, setTargetDn] = useState<string>();
   const rootQuery = useQuery({ queryKey: ["tree-root"], queryFn: () => api.get<TreeNode>("/api/directory/tree") });
   const queryClient = useQueryClient();
@@ -44,7 +46,7 @@ export function MoveObjectDialog({ object, onClose }: { object: DirectoryObjectS
   const moveMutation = useMutation({
     mutationFn: () => api.post("/api/directory/move", { dn: object.dn, newParentDn: targetDn }),
     onSuccess: () => {
-      pushToast("success", `"${object.name}" verschoben.`);
+      pushToast("success", t("directory.objectMoved", { name: object.name }));
       queryClient.invalidateQueries({ queryKey: ["objects"] });
       queryClient.invalidateQueries({ queryKey: ["tree-children"] });
       onClose();
@@ -53,14 +55,14 @@ export function MoveObjectDialog({ object, onClose }: { object: DirectoryObjectS
   });
 
   return (
-    <Modal title={`"${object.name}" verschieben nach…`} onClose={onClose}>
+    <Modal title={t("directory.moveObjectTitle", { name: object.name })} onClose={onClose}>
       <div className="max-h-72 overflow-y-auto rounded-md ring-1 ring-slate-200 dark:ring-slate-700">
         {rootQuery.data && <PickerNode node={rootQuery.data} depth={0} selected={targetDn} onSelect={setTargetDn} />}
       </div>
       <div className="mt-4 flex justify-end gap-2">
-        <Button variant="secondary" onClick={onClose}>Abbrechen</Button>
+        <Button variant="secondary" onClick={onClose}>{t("common.cancel")}</Button>
         <Button onClick={() => moveMutation.mutate()} disabled={!targetDn || moveMutation.isPending}>
-          Verschieben
+          {t("directory.move")}
         </Button>
       </div>
     </Modal>

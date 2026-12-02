@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { CreateOuRequest } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel } from "../components/WindowsDialog";
@@ -8,6 +9,7 @@ import { dnToPath } from "./dnPath";
 
 /** Mirrors the classic ADUC "New Object - Organizational Unit" dialog. */
 export function NewOuDialog({ parentDn, onDone }: { parentDn: string; onDone: () => void }) {
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const queryClient = useQueryClient();
@@ -16,7 +18,7 @@ export function NewOuDialog({ parentDn, onDone }: { parentDn: string; onDone: ()
   const createMutation = useMutation({
     mutationFn: (req: CreateOuRequest) => api.post("/api/directory/ous", req),
     onSuccess: () => {
-      pushToast("success", "Organisationseinheit erstellt.");
+      pushToast("success", t("directory.ouCreated"));
       queryClient.invalidateQueries({ queryKey: ["objects", parentDn] });
       queryClient.invalidateQueries({ queryKey: ["tree-children", parentDn] });
       onDone();
@@ -28,7 +30,7 @@ export function NewOuDialog({ parentDn, onDone }: { parentDn: string; onDone: ()
 
   return (
     <WindowsDialog
-      title="Neues Objekt - Organisationseinheit"
+      title={t("directory.newOuTitle")}
       icon={<span className="text-2xl">📁</span>}
       createIn={dnToPath(parentDn)}
       onClose={onDone}
@@ -41,17 +43,17 @@ export function NewOuDialog({ parentDn, onDone }: { parentDn: string; onDone: ()
           >
             OK
           </WindowsButton>
-          <WindowsButton onClick={onDone}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onDone}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Name:</WinLabel>
+          <WinLabel>{t("directory.name")}</WinLabel>
           <WinInput value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </div>
         <div>
-          <WinLabel>Beschreibung:</WinLabel>
+          <WinLabel>{t("directory.description")}</WinLabel>
           <WinInput value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { DirectoryObjectSummary, PasswordSettingsObject } from "@samba-admin/shared";
 import { api, encodeDn } from "../api/client";
 import { WindowsDialog, WindowsButton } from "../components/WindowsDialog";
@@ -14,6 +15,7 @@ import { NewPsoDialog } from "./NewPsoDialog";
  * domain root's "Kennwortrichtlinien..." context menu entry.
  */
 export function PasswordPoliciesDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
   const [showNew, setShowNew] = useState(false);
   const [appliesToFor, setAppliesToFor] = useState<PasswordSettingsObject | null>(null);
   const queryClient = useQueryClient();
@@ -24,7 +26,7 @@ export function PasswordPoliciesDialog({ onClose }: { onClose: () => void }) {
   const deleteMutation = useMutation({
     mutationFn: (dn: string) => api.delete(`/api/directory/psos/${encodeDn(dn)}`),
     onSuccess: () => {
-      pushToast("success", "Kennworteinstellungen gelöscht.");
+      pushToast("success", t("directory.passwordSettingsDeleted"));
       queryClient.invalidateQueries({ queryKey: ["psos"] });
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -34,16 +36,16 @@ export function PasswordPoliciesDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <WindowsDialog
-      title="Kennworteinstellungsobjekte (Fine-Grained Password Policies)"
+      title={t("directory.passwordSettingsTitle")}
       onClose={onClose}
       maxWidthClassName="max-w-4xl"
       footer={
         <>
           <WindowsButton type="button" onClick={() => setShowNew(true)}>
-            Neu...
+            {t("directory.new")}
           </WindowsButton>
           <WindowsButton type="button" onClick={onClose}>
-            Schließen
+            {t("common.close")}
           </WindowsButton>
         </>
       }
@@ -52,12 +54,12 @@ export function PasswordPoliciesDialog({ onClose }: { onClose: () => void }) {
         <table className="min-w-full text-sm">
           <thead className="sticky top-0 bg-slate-100 text-left text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">
             <tr>
-              <th className="px-2 py-1">Name</th>
-              <th className="px-2 py-1">Präzedenz</th>
-              <th className="px-2 py-1">Min. Länge</th>
-              <th className="px-2 py-1">Max. Alter (Tage)</th>
-              <th className="px-2 py-1">Sperrschwelle</th>
-              <th className="px-2 py-1">Gilt für</th>
+              <th className="px-2 py-1">{t("directory.name")}</th>
+              <th className="px-2 py-1">{t("directory.precedence")}</th>
+              <th className="px-2 py-1">{t("directory.minimumLength")}</th>
+              <th className="px-2 py-1">{t("directory.maximumAgeDays")}</th>
+              <th className="px-2 py-1">{t("directory.lockoutThresholdShort")}</th>
+              <th className="px-2 py-1">{t("directory.appliesTo")}</th>
               <th className="px-2 py-1" />
             </tr>
           </thead>
@@ -68,20 +70,20 @@ export function PasswordPoliciesDialog({ onClose }: { onClose: () => void }) {
                 <td className="px-2 py-1 text-slate-500 dark:text-slate-400">{pso.precedence}</td>
                 <td className="px-2 py-1 text-slate-500 dark:text-slate-400">{pso.minimumPasswordLengthChars}</td>
                 <td className="px-2 py-1 text-slate-500 dark:text-slate-400">{pso.maximumPasswordAgeDays}</td>
-                <td className="px-2 py-1 text-slate-500 dark:text-slate-400">{pso.lockoutThreshold || "Deaktiviert"}</td>
+                <td className="px-2 py-1 text-slate-500 dark:text-slate-400">{pso.lockoutThreshold || t("directory.disabled")}</td>
                 <td className="px-2 py-1 text-slate-500 dark:text-slate-400">
                   <button className="text-xs text-indigo-600 hover:underline" onClick={() => setAppliesToFor(pso)}>
-                    {pso.appliesTo.length} Objekt(e)
+                    {t("directory.objectCount", { count: pso.appliesTo.length })}
                   </button>
                 </td>
                 <td className="px-2 py-1 text-right">
                   <button
                     className="text-xs text-red-600 hover:underline"
                     onClick={() => {
-                      if (confirm(`Kennworteinstellungen "${pso.name}" wirklich löschen?`)) deleteMutation.mutate(pso.dn);
+                      if (confirm(t("directory.confirmDeletePasswordSettings", { name: pso.name }))) deleteMutation.mutate(pso.dn);
                     }}
                   >
-                    Entfernen
+                    {t("directory.remove")}
                   </button>
                 </td>
               </tr>
@@ -89,7 +91,7 @@ export function PasswordPoliciesDialog({ onClose }: { onClose: () => void }) {
             {psos.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-2 py-4 text-center text-slate-400">
-                  Keine Kennworteinstellungsobjekte vorhanden.
+                  {t("directory.noPasswordSettings")}
                 </td>
               </tr>
             )}
@@ -104,6 +106,7 @@ export function PasswordPoliciesDialog({ onClose }: { onClose: () => void }) {
 }
 
 function PsoAppliesToDialog({ pso, onClose }: { pso: PasswordSettingsObject; onClose: () => void }) {
+  const { t } = useTranslation();
   const [showPicker, setShowPicker] = useState(false);
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
@@ -111,7 +114,7 @@ function PsoAppliesToDialog({ pso, onClose }: { pso: PasswordSettingsObject; onC
   const addMutation = useMutation({
     mutationFn: (targetDn: string) => api.post(`/api/directory/psos/${encodeDn(pso.dn)}/applies-to`, { targetDn }),
     onSuccess: () => {
-      pushToast("success", "Hinzugefügt.");
+      pushToast("success", t("directory.appliesToAdded"));
       queryClient.invalidateQueries({ queryKey: ["psos"] });
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -120,7 +123,7 @@ function PsoAppliesToDialog({ pso, onClose }: { pso: PasswordSettingsObject; onC
   const removeMutation = useMutation({
     mutationFn: (targetDn: string) => api.delete(`/api/directory/psos/${encodeDn(pso.dn)}/applies-to/${encodeDn(targetDn)}`),
     onSuccess: () => {
-      pushToast("success", "Entfernt.");
+      pushToast("success", t("directory.appliesToRemoved"));
       queryClient.invalidateQueries({ queryKey: ["psos"] });
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -133,15 +136,15 @@ function PsoAppliesToDialog({ pso, onClose }: { pso: PasswordSettingsObject; onC
 
   return (
     <WindowsDialog
-      title={`Gilt für — ${pso.name}`}
+      title={t("directory.appliesToTitle", { name: pso.name })}
       onClose={onClose}
       footer={
         <>
           <WindowsButton type="button" onClick={() => setShowPicker(true)}>
-            Hinzufügen...
+            {t("directory.add")}
           </WindowsButton>
           <WindowsButton type="button" onClick={onClose}>
-            Schließen
+            {t("common.close")}
           </WindowsButton>
         </>
       }
@@ -154,7 +157,7 @@ function PsoAppliesToDialog({ pso, onClose }: { pso: PasswordSettingsObject; onC
                 <td className="px-2 py-1 text-slate-800 dark:text-slate-100">{dnToCn(dn)}</td>
                 <td className="px-2 py-1 text-right">
                   <button className="text-xs text-red-600 hover:underline" onClick={() => removeMutation.mutate(dn)}>
-                    Entfernen
+                    {t("directory.remove")}
                   </button>
                 </td>
               </tr>
@@ -162,7 +165,7 @@ function PsoAppliesToDialog({ pso, onClose }: { pso: PasswordSettingsObject; onC
             {pso.appliesTo.length === 0 && (
               <tr>
                 <td colSpan={2} className="px-2 py-4 text-center text-slate-400">
-                  Gilt bisher für keine Benutzer oder Gruppen.
+                  {t("directory.appliesToEmpty")}
                 </td>
               </tr>
             )}
@@ -170,7 +173,7 @@ function PsoAppliesToDialog({ pso, onClose }: { pso: PasswordSettingsObject; onC
         </table>
       </div>
 
-      {showPicker && <ObjectPickerDialog title="Benutzer oder Gruppen auswählen" type="user" onSelect={handlePicked} onClose={() => setShowPicker(false)} />}
+      {showPicker && <ObjectPickerDialog title={t("directory.selectUsersOrGroups")} type="user" onSelect={handlePicked} onClose={() => setShowPicker(false)} />}
     </WindowsDialog>
   );
 }

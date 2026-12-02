@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation } from "@tanstack/react-query";
 import Editor, { loader } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
@@ -18,9 +19,9 @@ import { templatesForKind } from "./scriptTemplates";
 // so this multi-MB dependency never bloats the main bundle.
 loader.config({ monaco });
 
-const KIND_OPTIONS: { value: ScriptKind; label: string; defaultFileName: string }[] = [
-  { value: "script", label: "Skript (Batch/VBScript)", defaultFileName: "script.bat" },
-  { value: "powershell", label: "PowerShell-Skript", defaultFileName: "script.ps1" },
+const KIND_OPTIONS: { value: ScriptKind; labelKey: string; defaultFileName: string }[] = [
+  { value: "script", labelKey: "script", defaultFileName: "script.bat" },
+  { value: "powershell", labelKey: "powershell", defaultFileName: "script.ps1" },
 ];
 
 function languageFor(kind: ScriptKind, fileName: string): string {
@@ -30,12 +31,13 @@ function languageFor(kind: ScriptKind, fileName: string): string {
 }
 
 function useSaveScript(gpo: GpoObject, scope: "machine" | "user", uid: string | undefined, onSaved: () => void) {
+  const { t } = useTranslation();
   const pushToast = useToastStore((s) => s.push);
   return useMutation({
     mutationFn: (body: unknown) =>
       uid ? api.put(`/api/gpo/${gpo.guid}/scripts/${scope}/${uid}`, body) : api.post(`/api/gpo/${gpo.guid}/scripts/${scope}`, body),
     onSuccess: () => {
-      pushToast("success", uid ? "Skript aktualisiert." : "Skript erstellt.");
+      pushToast("success", uid ? t("gpo.scripts.updated") : t("gpo.scripts.created"));
       onSaved();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -58,6 +60,7 @@ export function ScriptEditorDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const themeMode = useThemeStore((s) => s.mode);
   const isDark = themeMode === "dark" || (themeMode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   const [kind, setKind] = useState<ScriptKind>(item?.kind ?? "script");
@@ -78,7 +81,7 @@ export function ScriptEditorDialog({
 
   return (
     <WindowsDialog
-      title={item ? `Skript bearbeiten: ${item.fileName}` : "Neues Skript"}
+      title={item ? t("gpo.scripts.editTitle", { name: item.fileName }) : t("gpo.scripts.newTitle")}
       onClose={onClose}
       maxWidthClassName="max-w-3xl"
       footer={
@@ -88,16 +91,16 @@ export function ScriptEditorDialog({
             disabled={!valid || saveMutation.isPending}
             onClick={() => saveMutation.mutate({ event, kind, fileName, parameters, content })}
           >
-            OK
+            {t("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <WinLabel>Typ:</WinLabel>
+            <WinLabel>{t("gpo.common.type")}</WinLabel>
             <WinSelect
               value={kind}
               disabled={!!item}
@@ -109,23 +112,23 @@ export function ScriptEditorDialog({
             >
               {KIND_OPTIONS.map((k) => (
                 <option key={k.value} value={k.value}>
-                  {k.label}
+                  {t(`gpo.scripts.kinds.${k.labelKey}`)}
                 </option>
               ))}
             </WinSelect>
           </div>
           <div>
-            <WinLabel>Dateiname:</WinLabel>
+            <WinLabel>{t("gpo.scripts.fileName")}</WinLabel>
             <WinInput value={fileName} onChange={(e) => setFileName(e.target.value)} placeholder="script.bat" autoFocus />
           </div>
         </div>
         <div>
-          <WinLabel>Parameter:</WinLabel>
+          <WinLabel>{t("gpo.scripts.parameters")}</WinLabel>
           <WinInput value={parameters} onChange={(e) => setParameters(e.target.value)} placeholder="/silent" />
         </div>
         <div>
           <div className="mb-1 flex items-center justify-between">
-            <WinLabel>Skriptinhalt:</WinLabel>
+            <WinLabel>{t("gpo.scripts.content")}</WinLabel>
             <WinSelect
               value=""
               className="max-w-xs"
@@ -135,10 +138,10 @@ export function ScriptEditorDialog({
                 e.target.value = "";
               }}
             >
-              <option value="">Vorlage einfügen...</option>
-              {templatesForKind(kind).map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.label}
+              <option value="">{t("gpo.scripts.insertTemplate")}</option>
+              {templatesForKind(kind).map((template) => (
+                <option key={template.id} value={template.id}>
+                  {t(`gpo.scripts.templates.${template.id}`)}
                 </option>
               ))}
             </WinSelect>

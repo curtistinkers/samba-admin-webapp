@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { DnsRecord, DnsRecordType } from "@samba-admin/shared";
 import { WindowsDialog, WindowsButton, WinLabel } from "../components/WindowsDialog";
 import { api } from "../api/client";
@@ -7,16 +8,16 @@ import { useToastStore } from "../state/toastStore";
 import { buildFieldsPayload, isRecordFieldStateValid, parseFieldsFromData } from "./dnsRecordFields";
 import { RecordFieldsInputs } from "./RecordFieldsInputs";
 
-const TYPE_TITLES: Record<DnsRecordType, string> = {
-  A: "Host (A) bearbeiten",
-  AAAA: "Host (AAAA) bearbeiten",
-  CNAME: "Alias (CNAME) bearbeiten",
-  MX: "Mailaustausch (MX) bearbeiten",
-  NS: "Namenserver (NS) bearbeiten",
-  PTR: "Zeiger (PTR) bearbeiten",
-  SRV: "Dienst (SRV) bearbeiten",
-  TXT: "Texteintrag (TXT) bearbeiten",
-  SOA: "Autorität (SOA) bearbeiten",
+const TYPE_TITLE_KEYS: Record<DnsRecordType, string> = {
+  A: "dns.editA",
+  AAAA: "dns.editAAAA",
+  CNAME: "dns.editCNAME",
+  MX: "dns.editMX",
+  NS: "dns.editNS",
+  PTR: "dns.editPTR",
+  SRV: "dns.editSRV",
+  TXT: "dns.editTXT",
+  SOA: "dns.editSOA",
 };
 
 /** Mirrors real DNS-Manager's record "Eigenschaften" dialog: same fields as creation, but the owner name is fixed. */
@@ -31,6 +32,7 @@ export function EditRecordDialog({
   record: DnsRecord;
   onDone: () => void;
 }) {
+  const { t } = useTranslation();
   const [fields, setFields] = useState(() => parseFieldsFromData(record.type, record.data));
 
   const queryClient = useQueryClient();
@@ -45,7 +47,7 @@ export function EditRecordDialog({
         newFields: buildFieldsPayload(record.type, fields),
       }),
     onSuccess: () => {
-      pushToast("success", "Eintrag aktualisiert.");
+      pushToast("success", t("dns.recordUpdated"));
       queryClient.invalidateQueries({ queryKey: ["dns-node"] });
       onDone();
     },
@@ -56,22 +58,22 @@ export function EditRecordDialog({
 
   return (
     <WindowsDialog
-      title={TYPE_TITLES[record.type]}
+      title={t(TYPE_TITLE_KEYS[record.type])}
       onClose={mutation.isPending ? () => {} : onDone}
       footer={
         <>
           <WindowsButton type="button" variant="primary" disabled={!valid || mutation.isPending} onClick={() => mutation.mutate()}>
-            {mutation.isPending ? "Wird gespeichert…" : "OK"}
+            {mutation.isPending ? t("dns.saving") : "OK"}
           </WindowsButton>
           <WindowsButton type="button" disabled={mutation.isPending} onClick={onDone}>
-            Abbrechen
+            {t("common.cancel")}
           </WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Name:</WinLabel>
+          <WinLabel>{t("dns.name")}</WinLabel>
           <p className="text-sm text-slate-700 dark:text-slate-300">{fullName}</p>
         </div>
         <RecordFieldsInputs type={record.type} state={fields} onChange={(patch) => setFields((f) => ({ ...f, ...patch }))} />

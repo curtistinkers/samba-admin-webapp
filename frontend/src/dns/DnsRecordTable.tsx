@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { DnsRecord } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { useToastStore } from "../state/toastStore";
@@ -10,19 +11,17 @@ export interface EditRecordTarget {
   record: DnsRecord;
 }
 
-const TYPE_LABEL: Record<string, string> = {
-  A: "Host (A)",
-  AAAA: "IPv6 Host (AAAA)",
-  CNAME: "Alias (CNAME)",
-  MX: "Mailaustausch (MX)",
-  NS: "Namenserver (NS)",
-  PTR: "Zeiger (PTR)",
-  SOA: "Autoritätsursprung (SOA)",
-  SRV: "Dienstspeicherort (SRV)",
-  TXT: "Text (TXT)",
+const TYPE_LABEL_KEYS: Record<string, string> = {
+  A: "dns.recordTypeA",
+  AAAA: "dns.recordTypeAAAA",
+  CNAME: "dns.recordTypeCNAME",
+  MX: "dns.recordTypeMX",
+  NS: "dns.recordTypeNS",
+  PTR: "dns.recordTypePTR",
+  SOA: "dns.recordTypeSOA",
+  SRV: "dns.recordTypeSRV",
+  TXT: "dns.recordTypeTXT",
 };
-
-const SAME_AS_PARENT = "(identisch mit übergeordnetem Ordner)";
 
 interface SubfolderRow {
   name: string;
@@ -56,23 +55,24 @@ export function DnsRecordTable({
   leaves: string[];
   onEdit: (target: EditRecordTarget) => void;
 }) {
+  const { t } = useTranslation();
   const isEmpty = !isLoading && ownRecords.length === 0 && subfolders.length === 0 && leaves.length === 0;
 
   return (
     <div>
       <h2 className="mb-2 text-lg font-semibold text-slate-800 dark:text-slate-200">{title}</h2>
       {isLoading ? (
-        <p className="text-sm text-slate-400">Lade…</p>
+        <p className="text-sm text-slate-400">{t("common.loading")}</p>
       ) : isEmpty ? (
-        <p className="text-sm text-slate-400">Keine Einträge.</p>
+        <p className="text-sm text-slate-400">{t("dns.noRecords")}</p>
       ) : (
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-300 dark:border-slate-600">
-              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Name</th>
-              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Typ</th>
-              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Daten</th>
-              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">TTL</th>
+              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("dns.name")}</th>
+              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("dns.type")}</th>
+              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("dns.data")}</th>
+              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("dns.ttl")}</th>
               <th className="px-2 py-1" />
             </tr>
           </thead>
@@ -81,7 +81,7 @@ export function DnsRecordTable({
               <FolderRow key={f.name} name={f.name} onClick={f.onClick} />
             ))}
             {ownRecords.map((r, i) => (
-              <RecordRow key={`own-${i}`} name={SAME_AS_PARENT} zone={zone} fullName={fullName} record={r} onEdit={onEdit} />
+              <RecordRow key={`own-${i}`} name={t("dns.sameAsParent")} zone={zone} fullName={fullName} record={r} onEdit={onEdit} />
             ))}
             {leaves.map((leafName) => (
               <LeafRecordRows key={leafName} zone={zone} leafName={leafName} parentFullName={fullName} onEdit={onEdit} />
@@ -128,6 +128,7 @@ function RecordRow({
   record: DnsRecord;
   onEdit: (target: EditRecordTarget) => void;
 }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
 
@@ -135,7 +136,7 @@ function RecordRow({
     mutationFn: () =>
       api.delete(`/api/dns/zones/${encodeURIComponent(zone)}/records`, { name: fullName, type: record.type, data: record.data }),
     onSuccess: () => {
-      pushToast("success", "Eintrag gelöscht.");
+      pushToast("success", t("dns.recordDeleted"));
       queryClient.invalidateQueries({ queryKey: ["dns-node"] });
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -144,24 +145,31 @@ function RecordRow({
   return (
     <tr className="border-b border-slate-100 dark:border-slate-800">
       <td className="px-2 py-1 text-slate-700 dark:text-slate-300">{name}</td>
-      <td className="px-2 py-1 text-slate-700 dark:text-slate-300">{TYPE_LABEL[record.type] ?? record.type}</td>
+      <td className="px-2 py-1 text-slate-700 dark:text-slate-300">{TYPE_LABEL_KEYS[record.type] ? t(TYPE_LABEL_KEYS[record.type]) : record.type}</td>
       <td className="px-2 py-1 text-slate-700 dark:text-slate-300">{record.displayData}</td>
       <td className="px-2 py-1 text-slate-500 dark:text-slate-400">{record.ttlSeconds}s</td>
       <td className="px-2 py-1 text-right whitespace-nowrap">
         {record.type !== "SOA" && (
           <button className="mr-3 text-xs text-indigo-600 hover:underline" onClick={() => onEdit({ zone, fullName, record })}>
-            Bearbeiten
+            {t("dns.edit")}
           </button>
         )}
         <button
           className="text-xs text-red-600 hover:underline"
           onClick={() => {
-            if (confirm(`Eintrag "${TYPE_LABEL[record.type] ?? record.type}: ${record.displayData}" wirklich löschen?`)) {
+            if (
+              confirm(
+                t("dns.confirmDeleteRecord", {
+                  type: TYPE_LABEL_KEYS[record.type] ? t(TYPE_LABEL_KEYS[record.type]) : record.type,
+                  data: record.displayData,
+                }),
+              )
+            ) {
               deleteMutation.mutate();
             }
           }}
         >
-          Entfernen
+          {t("dns.remove")}
         </button>
       </td>
     </tr>

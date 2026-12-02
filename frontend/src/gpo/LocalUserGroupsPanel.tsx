@@ -1,4 +1,5 @@
 import { useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GpoObject, LocalUserGroupPreference, LocalUserPreference, LocalGroupPreference, LocalGroupMember } from "@samba-admin/shared";
 import { api } from "../api/client";
@@ -6,21 +7,20 @@ import { useToastStore } from "../state/toastStore";
 import { ContextMenu, type ContextMenuEntry } from "../components/ContextMenu";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel, WinSelect, WinCheckbox } from "../components/WindowsDialog";
 
-const ACTION_LABELS: Record<LocalUserGroupPreference["action"], string> = { C: "Erstellen", R: "Ersetzen", U: "Aktualisieren", D: "Löschen" };
-
 function displayName(item: LocalUserGroupPreference): string {
   return item.kind === "user" ? item.userName : item.groupName;
 }
 
 function useSaveLocalUserGroup(gpo: GpoObject, scope: "machine" | "user", uid: string | undefined, onSaved: () => void) {
   const pushToast = useToastStore((s) => s.push);
+  const { t } = useTranslation();
   return useMutation({
     mutationFn: (body: unknown) =>
       uid
         ? api.put(`/api/gpo/${gpo.guid}/localgroups/${scope}/${uid}`, body)
         : api.post(`/api/gpo/${gpo.guid}/localgroups/${scope}`, body),
     onSuccess: () => {
-      pushToast("success", uid ? "Eintrag aktualisiert." : "Eintrag erstellt.");
+      pushToast("success", uid ? t("gpo.localGroups.updated") : t("gpo.localGroups.created"));
       onSaved();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -41,6 +41,7 @@ function LocalUserDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const [action, setAction] = useState<LocalUserPreference["action"]>(item?.action ?? "U");
   const [userName, setUserName] = useState(item?.userName ?? "");
   const [newName, setNewName] = useState(item?.newName ?? "");
@@ -56,7 +57,7 @@ function LocalUserDialog({
 
   return (
     <WindowsDialog
-      title={item ? "Eigenschaften für lokalen Benutzer" : "Neue Eigenschaften für lokalen Benutzer"}
+      title={item ? t("gpo.localGroups.userEditTitle") : t("gpo.localGroups.userNewTitle")}
       onClose={onClose}
       footer={
         <>
@@ -79,42 +80,42 @@ function LocalUserDialog({
               })
             }
           >
-            OK
+            {t("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Aktion:</WinLabel>
+          <WinLabel>{t("gpo.common.action")}</WinLabel>
           <WinSelect value={action} onChange={(e) => setAction(e.target.value as LocalUserPreference["action"])}>
-            <option value="C">Erstellen</option>
-            <option value="R">Ersetzen</option>
-            <option value="U">Aktualisieren</option>
-            <option value="D">Löschen</option>
+            <option value="C">{t("gpo.actions.C")}</option>
+            <option value="R">{t("gpo.actions.R")}</option>
+            <option value="U">{t("gpo.actions.U")}</option>
+            <option value="D">{t("gpo.actions.D")}</option>
           </WinSelect>
         </div>
         <div>
-          <WinLabel>Benutzername:</WinLabel>
+          <WinLabel>{t("gpo.localGroups.username")}</WinLabel>
           <WinInput value={userName} onChange={(e) => setUserName(e.target.value)} autoFocus />
         </div>
         <div>
-          <WinLabel>Umbenennen in (optional):</WinLabel>
+          <WinLabel>{t("gpo.localGroups.renameTo")} ({t("gpo.common.optional")})</WinLabel>
           <WinInput value={newName} onChange={(e) => setNewName(e.target.value)} />
         </div>
         <div>
-          <WinLabel>Vollständiger Name:</WinLabel>
+          <WinLabel>{t("gpo.localGroups.fullName")}</WinLabel>
           <WinInput value={fullName} onChange={(e) => setFullName(e.target.value)} />
         </div>
         <div>
-          <WinLabel>Beschreibung:</WinLabel>
+          <WinLabel>{t("gpo.common.description")}</WinLabel>
           <WinInput value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
-        <WinCheckbox label="Benutzer muss Kennwort bei der nächsten Anmeldung ändern" checked={changeLogon} onChange={(e) => setChangeLogon(e.target.checked)} />
-        <WinCheckbox label="Benutzer kann Kennwort nicht ändern" checked={noChange} onChange={(e) => setNoChange(e.target.checked)} />
-        <WinCheckbox label="Kennwort läuft nie ab" checked={neverExpires} onChange={(e) => setNeverExpires(e.target.checked)} />
-        <WinCheckbox label="Konto ist deaktiviert" checked={acctDisabled} onChange={(e) => setAcctDisabled(e.target.checked)} />
+        <WinCheckbox label={t("gpo.localGroups.changePasswordAtNextLogon")} checked={changeLogon} onChange={(e) => setChangeLogon(e.target.checked)} />
+        <WinCheckbox label={t("gpo.localGroups.cannotChangePassword")} checked={noChange} onChange={(e) => setNoChange(e.target.checked)} />
+        <WinCheckbox label={t("gpo.localGroups.passwordNeverExpires")} checked={neverExpires} onChange={(e) => setNeverExpires(e.target.checked)} />
+        <WinCheckbox label={t("gpo.localGroups.accountDisabled")} checked={acctDisabled} onChange={(e) => setAcctDisabled(e.target.checked)} />
       </div>
     </WindowsDialog>
   );
@@ -134,6 +135,7 @@ function LocalGroupDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const [action, setAction] = useState<LocalGroupPreference["action"]>(item?.action ?? "U");
   const [groupName, setGroupName] = useState(item?.groupName ?? "");
   const [newName, setNewName] = useState(item?.newName ?? "");
@@ -148,7 +150,7 @@ function LocalGroupDialog({
 
   return (
     <WindowsDialog
-      title={item ? "Eigenschaften für lokale Gruppe" : "Neue Eigenschaften für lokale Gruppe"}
+      title={item ? t("gpo.localGroups.groupEditTitle") : t("gpo.localGroups.groupNewTitle")}
       onClose={onClose}
       maxWidthClassName="max-w-lg"
       footer={
@@ -170,39 +172,39 @@ function LocalGroupDialog({
               })
             }
           >
-            OK
+            {t("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Aktion:</WinLabel>
+          <WinLabel>{t("gpo.common.action")}</WinLabel>
           <WinSelect value={action} onChange={(e) => setAction(e.target.value as LocalGroupPreference["action"])}>
-            <option value="C">Erstellen</option>
-            <option value="R">Ersetzen</option>
-            <option value="U">Aktualisieren</option>
-            <option value="D">Löschen</option>
+            <option value="C">{t("gpo.actions.C")}</option>
+            <option value="R">{t("gpo.actions.R")}</option>
+            <option value="U">{t("gpo.actions.U")}</option>
+            <option value="D">{t("gpo.actions.D")}</option>
           </WinSelect>
         </div>
         <div>
-          <WinLabel>Gruppenname:</WinLabel>
+          <WinLabel>{t("gpo.localGroups.groupName")}</WinLabel>
           <WinInput value={groupName} onChange={(e) => setGroupName(e.target.value)} autoFocus />
         </div>
         <div>
-          <WinLabel>Umbenennen in (optional):</WinLabel>
+          <WinLabel>{t("gpo.localGroups.renameTo")} ({t("gpo.common.optional")})</WinLabel>
           <WinInput value={newName} onChange={(e) => setNewName(e.target.value)} />
         </div>
         <div>
-          <WinLabel>Beschreibung:</WinLabel>
+          <WinLabel>{t("gpo.common.description")}</WinLabel>
           <WinInput value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
-        <WinCheckbox label="Alle Benutzermitglieder entfernen" checked={deleteAllUsers} onChange={(e) => setDeleteAllUsers(e.target.checked)} />
-        <WinCheckbox label="Alle Gruppenmitglieder entfernen" checked={deleteAllGroups} onChange={(e) => setDeleteAllGroups(e.target.checked)} />
+        <WinCheckbox label={t("gpo.localGroups.removeAllUserMembers")} checked={deleteAllUsers} onChange={(e) => setDeleteAllUsers(e.target.checked)} />
+        <WinCheckbox label={t("gpo.localGroups.removeAllGroupMembers")} checked={deleteAllGroups} onChange={(e) => setDeleteAllGroups(e.target.checked)} />
 
         <fieldset className="rounded-sm border border-slate-300 p-3 dark:border-slate-600">
-          <legend className="px-1 text-xs text-slate-600 dark:text-slate-400">Mitglieder dieser Gruppe</legend>
+          <legend className="px-1 text-xs text-slate-600 dark:text-slate-400">{t("gpo.localGroups.groupMembers")}</legend>
           <div className="space-y-2">
             {members.map((m, i) => (
               <div key={i} className="flex items-center gap-2 text-sm">
@@ -210,7 +212,7 @@ function LocalGroupDialog({
                   {m.action === "ADD" ? "+" : "−"} {m.name}
                 </span>
                 <button type="button" className="text-xs text-red-600 hover:underline" onClick={() => setMembers(members.filter((_, j) => j !== i))}>
-                  Entfernen
+                  {t("gpo.common.remove")}
                 </button>
               </div>
             ))}
@@ -224,7 +226,7 @@ function LocalGroupDialog({
                   }
                 }}
               >
-                Hinzufügen
+                {t("gpo.common.add")}
               </WindowsButton>
             </div>
           </div>
@@ -236,6 +238,7 @@ function LocalGroupDialog({
 
 /** Mirrors real GPME's Einstellungen > Systemsteuerungseinstellungen > Lokale Benutzer und Gruppen list view. */
 export function LocalUserGroupsPanel({ gpo, scope }: { gpo: GpoObject; scope: "machine" | "user" }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
   const [menu, setMenu] = useState<{ x: number; y: number; item?: LocalUserGroupPreference }>();
@@ -251,7 +254,7 @@ export function LocalUserGroupsPanel({ gpo, scope }: { gpo: GpoObject; scope: "m
   const deleteMutation = useMutation({
     mutationFn: (uid: string) => api.delete(`/api/gpo/${gpo.guid}/localgroups/${scope}/${uid}`),
     onSuccess: () => {
-      pushToast("success", "Eintrag gelöscht.");
+      pushToast("success", t("gpo.localGroups.deleted"));
       invalidate();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -267,21 +270,21 @@ export function LocalUserGroupsPanel({ gpo, scope }: { gpo: GpoObject; scope: "m
 
   const entries: ContextMenuEntry[] | undefined = menu && [
     {
-      label: "Neu",
+      label: t("gpo.common.new"),
       children: [
-        { label: "Lokaler Benutzer...", onClick: () => setEditing({ kind: "user" }) },
-        { label: "Lokale Gruppe...", onClick: () => setEditing({ kind: "group" }) },
+        { label: t("gpo.localGroups.newUser"), onClick: () => setEditing({ kind: "user" }) },
+        { label: t("gpo.localGroups.newGroup"), onClick: () => setEditing({ kind: "group" }) },
       ],
     },
     ...(menu.item
       ? ([
           { separator: true },
-          { label: "Eigenschaften...", onClick: () => setEditing({ kind: menu.item!.kind, item: menu.item }) },
+          { label: t("gpo.common.properties"), onClick: () => setEditing({ kind: menu.item!.kind, item: menu.item }) },
           {
-            label: "Löschen",
+            label: t("gpo.common.delete"),
             danger: true,
             onClick: () => {
-              if (confirm(`"${displayName(menu.item!)}" wirklich löschen?`)) deleteMutation.mutate(menu.item!.uid);
+              if (confirm(t("gpo.localGroups.confirmDelete", { name: displayName(menu.item!) }))) deleteMutation.mutate(menu.item!.uid);
             },
           },
         ] satisfies ContextMenuEntry[])
@@ -291,23 +294,23 @@ export function LocalUserGroupsPanel({ gpo, scope }: { gpo: GpoObject; scope: "m
   return (
     <div className="flex h-full flex-col" onContextMenu={(e) => handleContextMenu(e)}>
       <div className="border-b border-slate-200 pb-3 dark:border-slate-700">
-        <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">Lokale Benutzer und Gruppen</h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400">Für {scope === "machine" ? "Computer" : "Benutzer"} bereitgestellt.</p>
+        <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">{t("gpo.localGroups.title")}</h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{t("gpo.localGroups.description", { scope: t(`gpo.common.scope.${scope}`) })}</p>
       </div>
       <div className="flex-1 overflow-auto">
         {query.isLoading ? (
-          <p className="p-4 text-sm text-slate-400">Lade…</p>
+          <p className="p-4 text-sm text-slate-400">{t("common.loading")}</p>
         ) : items.length === 0 ? (
           <div className="flex h-40 items-center justify-center text-sm text-slate-400">
-            Rechtsklick → Neu, um einen Benutzer oder eine Gruppe hinzuzufügen.
+            {t("gpo.localGroups.emptyHint")}
           </div>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-300 dark:border-slate-600">
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Name</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Typ</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Aktion</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.name")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.type")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.action")}</th>
               </tr>
             </thead>
             <tbody>
@@ -319,8 +322,8 @@ export function LocalUserGroupsPanel({ gpo, scope }: { gpo: GpoObject; scope: "m
                   onContextMenu={(e) => handleContextMenu(e, item)}
                 >
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{displayName(item)}</td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.kind === "user" ? "Benutzer" : "Gruppe"}</td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{ACTION_LABELS[item.action]}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{t(`gpo.localGroups.kinds.${item.kind}`)}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{t(`gpo.actions.${item.action}`)}</td>
                 </tr>
               ))}
             </tbody>

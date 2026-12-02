@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { CreateCupsPrinterRequest, DeviceUriOption } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel, WinSelect, WinCheckbox } from "../components/WindowsDialog";
@@ -7,6 +8,7 @@ import { useToastStore } from "../state/toastStore";
 
 /** Mirrors real Print Management's "Drucker hinzufügen" wizard, simplified to a single dialog (network/IP printers only — this app has no path to a local USB device). */
 export function NewPrinterDialog({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const [deviceUri, setDeviceUri] = useState("");
   const [useSuggestion, setUseSuggestion] = useState(false);
@@ -28,7 +30,7 @@ export function NewPrinterDialog({ onDone }: { onDone: () => void }) {
       return api.post("/api/print/printers", body);
     },
     onSuccess: () => {
-      pushToast("success", "Drucker erstellt.");
+      pushToast("success", t("print.printerCreated"));
       queryClient.invalidateQueries({ queryKey: ["print-printers"] });
       onDone();
     },
@@ -39,32 +41,32 @@ export function NewPrinterDialog({ onDone }: { onDone: () => void }) {
 
   return (
     <WindowsDialog
-      title="Neuer Drucker"
+      title={t("print.newPrinter")}
       onClose={onDone}
       footer={
         <>
           <WindowsButton variant="primary" disabled={!valid || mutation.isPending} onClick={() => mutation.mutate()}>
             OK
           </WindowsButton>
-          <WindowsButton onClick={onDone}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onDone}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Name:</WinLabel>
+          <WinLabel>{t("print.name")}</WinLabel>
           <WinInput value={name} onChange={(e) => setName(e.target.value)} placeholder="buero-og1" autoFocus />
         </div>
         <div>
           <div className="mb-1 flex items-center justify-between">
-            <WinLabel>Gerätepfad (URI):</WinLabel>
+            <WinLabel>{t("print.devicePathUri")}</WinLabel>
             <button type="button" className="text-xs text-indigo-600 hover:underline dark:text-indigo-400" onClick={() => setUseSuggestion((v) => !v)}>
-              {useSuggestion ? "Manuell eingeben" : "Aus Vorschlägen wählen"}
+              {useSuggestion ? t("print.enterManually") : t("print.chooseSuggestion")}
             </button>
           </div>
           {useSuggestion ? (
             <WinSelect value={deviceUri} onChange={(e) => setDeviceUri(e.target.value)}>
-              <option value="">Bitte wählen...</option>
+              <option value="">{t("print.choose")}</option>
               {(suggestionsQuery.data ?? []).map((o) => (
                 <option key={o.uri} value={o.uri}>
                   {o.description}
@@ -76,11 +78,11 @@ export function NewPrinterDialog({ onDone }: { onDone: () => void }) {
           )}
         </div>
         <div>
-          <WinLabel>Standort:</WinLabel>
+          <WinLabel>{t("print.location")}</WinLabel>
           <WinInput value={location} onChange={(e) => setLocation(e.target.value)} />
         </div>
         <div>
-          <WinLabel>Kommentar:</WinLabel>
+          <WinLabel>{t("print.comment")}</WinLabel>
           <WinInput value={comment} onChange={(e) => setComment(e.target.value)} />
         </div>
         <WinCheckbox label="Freigeben" checked={shared} onChange={(e) => setShared(e.target.checked)} />

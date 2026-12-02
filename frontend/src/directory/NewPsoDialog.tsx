@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { CreatePsoRequest } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel, WinCheckbox } from "../components/WindowsDialog";
@@ -21,6 +22,7 @@ const DEFAULTS: CreatePsoRequest = {
 
 /** Mirrors ADAC's "Neue Kennworteinstellungen" dialog — Fine-Grained Password Policy (msDS-PasswordSettings). */
 export function NewPsoDialog({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation();
   const [form, setForm] = useState<CreatePsoRequest>(DEFAULTS);
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
@@ -32,7 +34,7 @@ export function NewPsoDialog({ onDone }: { onDone: () => void }) {
   const mutation = useMutation({
     mutationFn: () => api.post("/api/directory/psos", form),
     onSuccess: () => {
-      pushToast("success", "Kennworteinstellungen erstellt.");
+      pushToast("success", t("directory.passwordSettingsCreated"));
       queryClient.invalidateQueries({ queryKey: ["psos"] });
       onDone();
     },
@@ -43,16 +45,16 @@ export function NewPsoDialog({ onDone }: { onDone: () => void }) {
 
   return (
     <WindowsDialog
-      title="Neue Kennworteinstellungen"
+      title={t("directory.newPasswordSettings")}
       onClose={mutation.isPending ? () => {} : onDone}
       maxWidthClassName="max-w-xl"
       footer={
         <>
           <WindowsButton type="button" variant="primary" disabled={!valid || mutation.isPending} onClick={() => mutation.mutate()}>
-            {mutation.isPending ? "Wird erstellt…" : "Speichern"}
+            {mutation.isPending ? t("directory.creating") : t("directory.save")}
           </WindowsButton>
           <WindowsButton type="button" disabled={mutation.isPending} onClick={onDone}>
-            Abbrechen
+            {t("common.cancel")}
           </WindowsButton>
         </>
       }
@@ -60,51 +62,51 @@ export function NewPsoDialog({ onDone }: { onDone: () => void }) {
       <div className="space-y-3">
         <div className="flex gap-3">
           <div className="flex-1">
-            <WinLabel>Name:</WinLabel>
+            <WinLabel>{t("directory.name")}</WinLabel>
             <WinInput value={form.name} onChange={(e) => set("name", e.target.value)} autoFocus />
           </div>
           <div className="w-32">
-            <WinLabel>Präzedenz:</WinLabel>
+            <WinLabel>{t("directory.precedence")}</WinLabel>
             <WinInput type="number" value={form.precedence} onChange={(e) => set("precedence", Number(e.target.value))} />
           </div>
         </div>
         <div className="h-px bg-slate-200 dark:bg-slate-700" />
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <WinLabel>Minimale Kennwortlänge:</WinLabel>
+            <WinLabel>{t("directory.minimumPasswordLength")}</WinLabel>
             <WinInput type="number" value={form.minimumPasswordLengthChars} onChange={(e) => set("minimumPasswordLengthChars", Number(e.target.value))} />
           </div>
           <div>
-            <WinLabel>Kennwortchronik (Anzahl):</WinLabel>
+            <WinLabel>{t("directory.passwordHistoryLength")}</WinLabel>
             <WinInput type="number" value={form.passwordHistoryLength} onChange={(e) => set("passwordHistoryLength", Number(e.target.value))} />
           </div>
           <div>
-            <WinLabel>Minimales Kennwortalter (Tage):</WinLabel>
+            <WinLabel>{t("directory.minimumPasswordAge")}</WinLabel>
             <WinInput type="number" value={form.minimumPasswordAgeDays} onChange={(e) => set("minimumPasswordAgeDays", Number(e.target.value))} />
           </div>
           <div>
-            <WinLabel>Maximales Kennwortalter (Tage):</WinLabel>
+            <WinLabel>{t("directory.maximumPasswordAge")}</WinLabel>
             <WinInput type="number" value={form.maximumPasswordAgeDays} onChange={(e) => set("maximumPasswordAgeDays", Number(e.target.value))} />
           </div>
         </div>
         <WinCheckbox
-          label="Kennwort muss Komplexitätsvoraussetzungen entsprechen"
+          label={t("directory.passwordComplexityRequired")}
           checked={form.passwordComplexityEnabled}
           onChange={(e) => set("passwordComplexityEnabled", e.target.checked)}
         />
         <WinCheckbox
-          label="Kennwort mit umkehrbarer Verschlüsselung speichern"
+          label={t("directory.storePasswordReversibly")}
           checked={form.reversibleEncryptionEnabled}
           onChange={(e) => set("reversibleEncryptionEnabled", e.target.checked)}
         />
         <div className="h-px bg-slate-200 dark:bg-slate-700" />
         <div className="grid grid-cols-3 gap-3">
           <div>
-            <WinLabel>Kontosperrungsschwelle:</WinLabel>
+            <WinLabel>{t("directory.lockoutThreshold")}</WinLabel>
             <WinInput type="number" value={form.lockoutThreshold} onChange={(e) => set("lockoutThreshold", Number(e.target.value))} />
           </div>
           <div>
-            <WinLabel>Sperrdauer (Min.):</WinLabel>
+            <WinLabel>{t("directory.lockoutDuration")}</WinLabel>
             <WinInput
               type="number"
               value={form.lockoutDurationMinutes}
@@ -113,7 +115,7 @@ export function NewPsoDialog({ onDone }: { onDone: () => void }) {
             />
           </div>
           <div>
-            <WinLabel>Zurücksetzungsintervall (Min.):</WinLabel>
+            <WinLabel>{t("directory.lockoutObservationWindow")}</WinLabel>
             <WinInput
               type="number"
               value={form.lockoutObservationWindowMinutes}

@@ -73,7 +73,8 @@ export async function getGpoDetails(client: ldap.Client, domainDn: string, guid:
 
   return {
     domain: domainMatch ? domainMatch[1] : domainDn,
-    owner: ownerPrincipal?.name ?? parsed.owner ?? "",
+    owner: ownerPrincipal?.wellKnownNameId ? ownerPrincipal.sid : ownerPrincipal?.name ?? parsed.owner ?? "",
+    ownerWellKnownNameId: ownerPrincipal?.wellKnownNameId,
     gpoStatus: gpoStatusFromFlags(flags),
     createdTime: attrString(attrs, "whenCreated"),
     modifiedTime: attrString(attrs, "whenChanged"),

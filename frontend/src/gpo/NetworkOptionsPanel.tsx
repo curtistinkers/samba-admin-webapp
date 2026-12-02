@@ -1,12 +1,11 @@
 import { useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GpoObject, NetworkOptionsPreference } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { useToastStore } from "../state/toastStore";
 import { ContextMenu, type ContextMenuEntry } from "../components/ContextMenu";
 import { VpnConnectionDialog, DunConnectionDialog } from "./NetworkOptionsDialogs";
-
-const ACTION_LABELS: Record<NetworkOptionsPreference["action"], string> = { C: "Erstellen", R: "Ersetzen", U: "Aktualisieren", D: "Löschen" };
 
 function displayTarget(item: NetworkOptionsPreference): string {
   return item.kind === "vpn" ? item.ipAddress : item.phoneNumber;
@@ -16,6 +15,7 @@ type EditingState = { kind: "vpn" | "dun"; item?: NetworkOptionsPreference } | n
 
 /** Mirrors real GPME's Einstellungen > Systemsteuerungseinstellungen > Netzwerkoptionen list view. */
 export function NetworkOptionsPanel({ gpo }: { gpo: GpoObject }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
   const [menu, setMenu] = useState<{ x: number; y: number; item?: NetworkOptionsPreference }>();
@@ -31,7 +31,7 @@ export function NetworkOptionsPanel({ gpo }: { gpo: GpoObject }) {
   const deleteMutation = useMutation({
     mutationFn: (uid: string) => api.delete(`/api/gpo/${gpo.guid}/networkoptions/${uid}`),
     onSuccess: () => {
-      pushToast("success", "Netzwerkverbindung gelöscht.");
+      pushToast("success", t("gpo.networkOptions.deleted"));
       invalidate();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -47,21 +47,21 @@ export function NetworkOptionsPanel({ gpo }: { gpo: GpoObject }) {
 
   const entries: ContextMenuEntry[] | undefined = menu && [
     {
-      label: "Neu",
+      label: t("gpo.common.new"),
       children: [
-        { label: "VPN-Verbindung...", onClick: () => setEditing({ kind: "vpn" }) },
-        { label: "DFÜ-Verbindung...", onClick: () => setEditing({ kind: "dun" }) },
+        { label: t("gpo.networkOptions.vpn"), onClick: () => setEditing({ kind: "vpn" }) },
+        { label: t("gpo.networkOptions.dialUp"), onClick: () => setEditing({ kind: "dun" }) },
       ],
     },
     ...(menu.item
       ? ([
           { separator: true },
-          { label: "Eigenschaften...", onClick: () => setEditing({ kind: menu.item!.kind, item: menu.item }) },
+          { label: t("gpo.common.properties"), onClick: () => setEditing({ kind: menu.item!.kind, item: menu.item }) },
           {
-            label: "Löschen",
+            label: t("gpo.common.delete"),
             danger: true,
             onClick: () => {
-              if (confirm(`"${menu.item!.name}" wirklich löschen?`)) deleteMutation.mutate(menu.item!.uid);
+              if (confirm(t("gpo.networkOptions.confirmDelete", { name: menu.item!.name }))) deleteMutation.mutate(menu.item!.uid);
             },
           },
         ] satisfies ContextMenuEntry[])
@@ -71,24 +71,24 @@ export function NetworkOptionsPanel({ gpo }: { gpo: GpoObject }) {
   return (
     <div className="flex h-full flex-col" onContextMenu={(e) => handleContextMenu(e)}>
       <div className="border-b border-slate-200 pb-3 dark:border-slate-700">
-        <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">Netzwerkoptionen</h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400">VPN- und DFÜ-Verbindungen für Benutzer.</p>
+        <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">{t("gpo.networkOptions.title")}</h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{t("gpo.networkOptions.description")}</p>
       </div>
       <div className="flex-1 overflow-auto">
         {query.isLoading ? (
-          <p className="p-4 text-sm text-slate-400">Lade…</p>
+          <p className="p-4 text-sm text-slate-400">{t("common.loading")}</p>
         ) : items.length === 0 ? (
           <div className="flex h-40 items-center justify-center text-sm text-slate-400">
-            Rechtsklick → Neu, um eine Netzwerkverbindung hinzuzufügen.
+            {t("gpo.networkOptions.emptyHint")}
           </div>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-300 dark:border-slate-600">
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Name</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Typ</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Ziel</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Aktion</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.name")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.type")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.networkOptions.target")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.action")}</th>
               </tr>
             </thead>
             <tbody>
@@ -100,9 +100,9 @@ export function NetworkOptionsPanel({ gpo }: { gpo: GpoObject }) {
                   onContextMenu={(e) => handleContextMenu(e, item)}
                 >
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.name}</td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.kind === "vpn" ? "VPN" : "DFÜ"}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.kind === "vpn" ? "VPN" : t("gpo.networkOptions.dialUpShort")}</td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{displayTarget(item)}</td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{ACTION_LABELS[item.action]}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{t(`gpo.actions.${item.action}`)}</td>
                 </tr>
               ))}
             </tbody>

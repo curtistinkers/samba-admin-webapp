@@ -1,5 +1,6 @@
 import { useState, type MouseEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { DnsZoneSummary, DnsRecordType } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { ContextMenu, type ContextMenuEntry } from "../components/ContextMenu";
@@ -34,8 +35,20 @@ type MenuState = MenuOpenEntry & { x: number; y: number };
 
 const FORWARD_RECORD_TYPES: DnsRecordType[] = ["A", "AAAA", "CNAME", "MX", "NS", "SRV", "TXT"];
 const REVERSE_RECORD_TYPES: DnsRecordType[] = ["PTR", "NS", "CNAME", "SRV", "TXT"];
+const RECORD_MENU_KEYS: Record<DnsRecordType, string> = {
+  A: "dns.newHostA",
+  AAAA: "dns.newHostAAAA",
+  CNAME: "dns.newAlias",
+  MX: "dns.newMailExchange",
+  NS: "dns.newNameServer",
+  PTR: "dns.newPointer",
+  SRV: "dns.newService",
+  TXT: "dns.newTextRecord",
+  SOA: "dns.authority",
+};
 
 export function DnsLayout() {
+  const { t } = useTranslation();
   const { width: treeWidth, onResizeMouseDown } = useResizablePane("dns-layout-tree-width", 288, 220, 640);
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set(["server", "forward", "reverse"]));
   const [selectedNode, setSelectedNode] = useState<SelectedNode | null>(null);
@@ -60,7 +73,7 @@ export function DnsLayout() {
   const deleteZoneMutation = useMutation({
     mutationFn: (zoneName: string) => api.delete(`/api/dns/zones/${encodeURIComponent(zoneName)}`),
     onSuccess: () => {
-      pushToast("success", "Zone gelöscht.");
+      pushToast("success", t("dns.zoneDeleted"));
       queryClient.invalidateQueries({ queryKey: ["dns-zones"] });
       setSelectedNode(null);
     },
@@ -82,14 +95,18 @@ export function DnsLayout() {
     setMenu({ ...entry, x: e.clientX, y: e.clientY });
   }
 
+  function recordMenuLabel(type: DnsRecordType): string {
+    return t(RECORD_MENU_KEYS[type]);
+  }
+
   const menuEntries: ContextMenuEntry[] | undefined = !menu
     ? undefined
     : menu.kind === "server"
-      ? [{ label: "Eigenschaften...", onClick: () => setShowServerForwarders(true) }]
+      ? [{ label: t("dns.properties"), onClick: () => setShowServerForwarders(true) }]
       : menu.kind === "forward-container"
-        ? [{ label: "Neue Zone...", onClick: () => setNewZoneReverse(false) }]
+        ? [{ label: t("dns.newZone"), onClick: () => setNewZoneReverse(false) }]
         : menu.kind === "reverse-container"
-          ? [{ label: "Neue Zone...", onClick: () => setNewZoneReverse(true) }]
+          ? [{ label: t("dns.newZone"), onClick: () => setNewZoneReverse(true) }]
           : buildNodeMenuEntries(menu.ref);
 
   function buildNodeMenuEntries(ref: DnsNodeRef): ContextMenuEntry[] {
@@ -98,18 +115,23 @@ export function DnsLayout() {
     const entries: ContextMenuEntry[] = [
       { label: recordMenuLabel(firstType), onClick: () => setNewRecord({ ref, type: firstType }) },
       {
-        label: "Anderer neuer Datensatz...",
+        label: t("dns.otherNewRecord"),
         children: restTypes.map((t) => ({ label: recordMenuLabel(t), onClick: () => setNewRecord({ ref, type: t }) })),
       },
     ];
     if (ref.relativeName === "@") {
-      entries.push({ separator: true }, { label: "Eigenschaften...", onClick: () => setZoneOptions(ref.zone) }, { separator: true }, {
-        label: "Zone löschen",
-        danger: true,
-        onClick: () => {
-          if (confirm(`Zone "${ref.zone}" wirklich löschen?`)) deleteZoneMutation.mutate(ref.zone);
+      entries.push(
+        { separator: true },
+        { label: t("dns.properties"), onClick: () => setZoneOptions(ref.zone) },
+        { separator: true },
+        {
+          label: t("dns.deleteZone"),
+          danger: true,
+          onClick: () => {
+            if (confirm(t("dns.confirmDeleteZone", { name: ref.zone }))) deleteZoneMutation.mutate(ref.zone);
+          },
         },
-      });
+      );
     }
     return entries;
   }
@@ -117,7 +139,7 @@ export function DnsLayout() {
   return (
     <div className="flex h-full">
       <aside style={{ width: treeWidth }} className="shrink-0 overflow-y-auto border-r border-slate-200 p-2 dark:border-slate-800">
-        <h2 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">DNS-Verwaltung</h2>
+        <h2 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{t("dns.management")}</h2>
 
         <TreeRow
           label="DNS"
@@ -132,7 +154,7 @@ export function DnsLayout() {
         {expandedNodes.has("server") && (
           <>
             <TreeRow
-              label="Forward-Lookupzonen"
+              label={t("dns.forwardZones")}
               iconType="container"
               expanded={expandedNodes.has("forward")}
               onToggle={() => toggleExpand("forward")}
@@ -156,7 +178,7 @@ export function DnsLayout() {
               ))}
 
             <TreeRow
-              label="Reverse-Lookupzonen"
+              label={t("dns.reverseZones")}
               iconType="container"
               expanded={expandedNodes.has("reverse")}
               onToggle={() => toggleExpand("reverse")}
@@ -195,8 +217,8 @@ export function DnsLayout() {
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-slate-400">
             <div className="text-center">
-              <p className="text-lg font-medium text-slate-500 dark:text-slate-400">DNS-Verwaltung</p>
-              <p className="mt-2">Wähle eine Zone oder einen Knoten in der Baumansicht aus.</p>
+              <p className="text-lg font-medium text-slate-500 dark:text-slate-400">{t("dns.management")}</p>
+              <p className="mt-2">{t("dns.selectZoneOrNode")}</p>
             </div>
           </div>
         )}
@@ -214,29 +236,6 @@ export function DnsLayout() {
       {showServerForwarders && <ServerForwardersDialog onDone={() => setShowServerForwarders(false)} />}
     </div>
   );
-}
-
-function recordMenuLabel(type: DnsRecordType): string {
-  switch (type) {
-    case "A":
-      return "Neuer Host (A)...";
-    case "AAAA":
-      return "Neuer Host (AAAA)...";
-    case "CNAME":
-      return "Neuer Alias (CNAME)...";
-    case "MX":
-      return "Neuer Mailaustausch (MX)...";
-    case "NS":
-      return "Neuer Namenserver (NS)...";
-    case "PTR":
-      return "Neuer Zeiger (PTR)...";
-    case "SRV":
-      return "Neuer Dienst (SRV)...";
-    case "TXT":
-      return "Neuer Texteintrag (TXT)...";
-    default:
-      return type;
-  }
 }
 
 function DnsZoneTreeNode({

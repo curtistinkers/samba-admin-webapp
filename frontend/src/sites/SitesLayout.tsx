@@ -1,4 +1,5 @@
 import { useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AdSite, AdSubnet, AdSiteLink, AdTrust } from "@samba-admin/shared";
 import { api, encodeDn } from "../api/client";
@@ -12,6 +13,7 @@ type SelectedNode = { kind: "sites-container" } | { kind: "site"; dn: string } |
 
 /** Mirrors real "Active Directory-Standorte und -Dienste" (dssite.msc) — its own tool, separate from ADUC, like DNS Manager. */
 export function SitesLayout() {
+  const { t } = useTranslation();
   const { width: treeWidth, onResizeMouseDown } = useResizablePane("sites-layout-tree-width", 260, 200, 560);
   const [expanded, setExpanded] = useState<Set<string>>(new Set(["root", "sites"]));
   const [selected, setSelected] = useState<SelectedNode>({ kind: "sites-container" });
@@ -27,7 +29,7 @@ export function SitesLayout() {
   const deleteSiteMutation = useMutation({
     mutationFn: (dn: string) => api.delete(`/api/sites/sites/${encodeDn(dn)}`),
     onSuccess: () => {
-      pushToast("success", "Standort gelöscht.");
+      pushToast("success", t("sites.siteDeleted"));
       queryClient.invalidateQueries({ queryKey: ["ad-sites"] });
       setSelected({ kind: "sites-container" });
     },
@@ -47,13 +49,13 @@ export function SitesLayout() {
     <div className="flex h-full">
       <aside style={{ width: treeWidth }} className="shrink-0 overflow-y-auto border-r border-slate-200 p-2 dark:border-slate-800">
         <h2 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          Standorte und Dienste
+          {t("sites.title")}
         </h2>
-        <Row label="Standorte und Dienste" expanded={expanded.has("root")} onToggle={() => toggle("root")} onSelect={() => {}} depth={0} />
+        <Row label={t("sites.title")} expanded={expanded.has("root")} onToggle={() => toggle("root")} onSelect={() => {}} depth={0} />
         {expanded.has("root") && (
           <>
             <Row
-              label="Standorte"
+              label={t("sites.sites")}
               expanded={expanded.has("sites")}
               onToggle={() => toggle("sites")}
               onSelect={() => setSelected({ kind: "sites-container" })}
@@ -76,19 +78,19 @@ export function SitesLayout() {
                 />
               ))}
             <Row
-              label="Subnets"
+              label={t("sites.subnets")}
               onSelect={() => setSelected({ kind: "subnets" })}
               selected={selected.kind === "subnets"}
               depth={1}
             />
             <Row
-              label="Standortverknüpfungen"
+              label={t("sites.siteLinks")}
               onSelect={() => setSelected({ kind: "site-links" })}
               selected={selected.kind === "site-links"}
               depth={1}
             />
             <Row
-              label="Vertrauensstellungen"
+              label={t("sites.trusts")}
               onSelect={() => setSelected({ kind: "trusts" })}
               selected={selected.kind === "trusts"}
               depth={1}
@@ -113,7 +115,7 @@ export function SitesLayout() {
         <ContextMenu
           x={menu.x}
           y={menu.y}
-          entries={[{ label: "Neuer Standort...", onClick: () => setShowNewSite(true) }]}
+          entries={[{ label: t("sites.newSiteMenu"), onClick: () => setShowNewSite(true) }]}
           onClose={() => setMenu(null)}
         />
       )}
@@ -186,23 +188,24 @@ function SitesTable({
   onDelete: (dn: string) => void;
   onNew: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200">Standorte</h2>
+        <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200">{t("sites.sites")}</h2>
         <WindowsButton type="button" onClick={onNew}>
-          Neuer Standort...
+          {t("sites.newSiteMenu")}
         </WindowsButton>
       </div>
       {isLoading ? (
-        <p className="text-sm text-slate-400">Lade…</p>
+        <p className="text-sm text-slate-400">{t("common.loading")}</p>
       ) : (
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-300 dark:border-slate-600">
-              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Name</th>
-              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Beschreibung</th>
-              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Server</th>
+              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("sites.name")}</th>
+              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("sites.description")}</th>
+              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("sites.server")}</th>
               <th className="px-2 py-1" />
             </tr>
           </thead>
@@ -216,10 +219,10 @@ function SitesTable({
                   <button
                     className="text-xs text-red-600 hover:underline"
                     onClick={() => {
-                      if (confirm(`Standort "${site.name}" wirklich löschen?`)) onDelete(site.dn);
+                      if (confirm(t("sites.confirmDeleteSite", { name: site.name }))) onDelete(site.dn);
                     }}
                   >
-                    Entfernen
+                    {t("sites.remove")}
                   </button>
                 </td>
               </tr>
@@ -232,13 +235,14 @@ function SitesTable({
 }
 
 function SiteDetail({ site }: { site: AdSite | undefined }) {
-  if (!site) return <p className="text-sm text-slate-400">Standort nicht gefunden.</p>;
+  const { t } = useTranslation();
+  if (!site) return <p className="text-sm text-slate-400">{t("sites.siteNotFound")}</p>;
   return (
     <div>
       <h2 className="mb-3 text-lg font-semibold text-slate-800 dark:text-slate-200">{site.name}</h2>
-      <p className="mb-1 text-sm font-medium text-slate-800 dark:text-slate-200">Server in diesem Standort:</p>
+      <p className="mb-1 text-sm font-medium text-slate-800 dark:text-slate-200">{t("sites.serversInSite")}</p>
       {site.servers.length === 0 ? (
-        <p className="text-sm text-slate-400">Keine Server.</p>
+        <p className="text-sm text-slate-400">{t("sites.noServers")}</p>
       ) : (
         <ul className="list-disc pl-5 text-sm text-slate-700 dark:text-slate-300">
           {site.servers.map((s) => (
@@ -251,6 +255,7 @@ function SiteDetail({ site }: { site: AdSite | undefined }) {
 }
 
 function SubnetsPanel({ sites }: { sites: AdSite[] }) {
+  const { t } = useTranslation();
   const [showNew, setShowNew] = useState(false);
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
@@ -260,7 +265,7 @@ function SubnetsPanel({ sites }: { sites: AdSite[] }) {
   const assignMutation = useMutation({
     mutationFn: ({ dn, siteDn }: { dn: string; siteDn: string | null }) => api.put(`/api/sites/subnets/${encodeDn(dn)}`, { siteDn }),
     onSuccess: () => {
-      pushToast("success", "Standort-Zuordnung aktualisiert.");
+      pushToast("success", t("sites.siteAssignmentUpdated"));
       queryClient.invalidateQueries({ queryKey: ["ad-subnets"] });
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -269,7 +274,7 @@ function SubnetsPanel({ sites }: { sites: AdSite[] }) {
   const deleteMutation = useMutation({
     mutationFn: (dn: string) => api.delete(`/api/sites/subnets/${encodeDn(dn)}`),
     onSuccess: () => {
-      pushToast("success", "Subnetz gelöscht.");
+      pushToast("success", t("sites.subnetDeleted"));
       queryClient.invalidateQueries({ queryKey: ["ad-subnets"] });
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -278,16 +283,16 @@ function SubnetsPanel({ sites }: { sites: AdSite[] }) {
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200">Subnets</h2>
+        <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200">{t("sites.subnets")}</h2>
         <WindowsButton type="button" onClick={() => setShowNew(true)}>
-          Neues Subnetz...
+          {t("sites.newSubnet")}
         </WindowsButton>
       </div>
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-slate-300 dark:border-slate-600">
-            <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Präfix</th>
-            <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Standort</th>
+            <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("sites.prefix")}</th>
+            <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("sites.site")}</th>
             <th className="px-2 py-1" />
           </tr>
         </thead>
@@ -301,7 +306,7 @@ function SubnetsPanel({ sites }: { sites: AdSite[] }) {
                   onChange={(e) => assignMutation.mutate({ dn: subnet.dn, siteDn: e.target.value || null })}
                   className="max-w-xs"
                 >
-                  <option value="">&lt;Keiner&gt;</option>
+                  <option value="">{t("sites.none")}</option>
                   {sites.map((s) => (
                     <option key={s.dn} value={s.dn}>
                       {s.name}
@@ -313,10 +318,10 @@ function SubnetsPanel({ sites }: { sites: AdSite[] }) {
                 <button
                   className="text-xs text-red-600 hover:underline"
                   onClick={() => {
-                    if (confirm(`Subnetz "${subnet.name}" wirklich löschen?`)) deleteMutation.mutate(subnet.dn);
+                    if (confirm(t("sites.confirmDeleteSubnet", { name: subnet.name }))) deleteMutation.mutate(subnet.dn);
                   }}
                 >
-                  Entfernen
+                  {t("sites.remove")}
                 </button>
               </td>
             </tr>
@@ -329,6 +334,7 @@ function SubnetsPanel({ sites }: { sites: AdSite[] }) {
 }
 
 function SiteLinksPanel({ sites }: { sites: AdSite[] }) {
+  const { t } = useTranslation();
   const [showNew, setShowNew] = useState(false);
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
@@ -338,7 +344,7 @@ function SiteLinksPanel({ sites }: { sites: AdSite[] }) {
   const deleteMutation = useMutation({
     mutationFn: (dn: string) => api.delete(`/api/sites/site-links/${encodeDn(dn)}`),
     onSuccess: () => {
-      pushToast("success", "Standortverknüpfung gelöscht.");
+      pushToast("success", t("sites.siteLinkDeleted"));
       queryClient.invalidateQueries({ queryKey: ["ad-site-links"] });
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -351,18 +357,18 @@ function SiteLinksPanel({ sites }: { sites: AdSite[] }) {
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200">Standortverknüpfungen (IP)</h2>
+        <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200">{t("sites.siteLinksIp")}</h2>
         <WindowsButton type="button" onClick={() => setShowNew(true)}>
-          Neue Standortverknüpfung...
+          {t("sites.newSiteLink")}
         </WindowsButton>
       </div>
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-slate-300 dark:border-slate-600">
-            <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Name</th>
-            <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Standorte</th>
-            <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Kosten</th>
-            <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Replikation (Min.)</th>
+            <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("sites.name")}</th>
+            <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("sites.sites")}</th>
+            <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("sites.cost")}</th>
+            <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("sites.replicationMinutes")}</th>
             <th className="px-2 py-1" />
           </tr>
         </thead>
@@ -377,10 +383,10 @@ function SiteLinksPanel({ sites }: { sites: AdSite[] }) {
                 <button
                   className="text-xs text-red-600 hover:underline"
                   onClick={() => {
-                    if (confirm(`Standortverknüpfung "${link.name}" wirklich löschen?`)) deleteMutation.mutate(link.dn);
+                    if (confirm(t("sites.confirmDeleteSiteLink", { name: link.name }))) deleteMutation.mutate(link.dn);
                   }}
                 >
-                  Entfernen
+                  {t("sites.remove")}
                 </button>
               </td>
             </tr>
@@ -393,6 +399,7 @@ function SiteLinksPanel({ sites }: { sites: AdSite[] }) {
 }
 
 function NewSiteDialog({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const queryClient = useQueryClient();
@@ -401,7 +408,7 @@ function NewSiteDialog({ onDone }: { onDone: () => void }) {
   const mutation = useMutation({
     mutationFn: () => api.post("/api/sites/sites", { name, description }),
     onSuccess: () => {
-      pushToast("success", "Standort erstellt.");
+      pushToast("success", t("sites.siteCreated"));
       queryClient.invalidateQueries({ queryKey: ["ad-sites"] });
       onDone();
     },
@@ -410,26 +417,26 @@ function NewSiteDialog({ onDone }: { onDone: () => void }) {
 
   return (
     <WindowsDialog
-      title="Neuer Standort"
+      title={t("sites.newSite")}
       onClose={onDone}
       footer={
         <>
           <WindowsButton type="button" variant="primary" disabled={!name.trim() || mutation.isPending} onClick={() => mutation.mutate()}>
-            {mutation.isPending ? "Wird erstellt…" : "OK"}
+            {mutation.isPending ? t("sites.creating") : "OK"}
           </WindowsButton>
           <WindowsButton type="button" onClick={onDone}>
-            Abbrechen
+            {t("common.cancel")}
           </WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Name:</WinLabel>
+          <WinLabel>{t("sites.name")}</WinLabel>
           <WinInput value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </div>
         <div>
-          <WinLabel>Beschreibung:</WinLabel>
+          <WinLabel>{t("sites.description")}</WinLabel>
           <WinInput value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
       </div>
@@ -438,6 +445,7 @@ function NewSiteDialog({ onDone }: { onDone: () => void }) {
 }
 
 function NewSubnetDialog({ sites, onDone }: { sites: AdSite[]; onDone: () => void }) {
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const [siteDn, setSiteDn] = useState("");
   const queryClient = useQueryClient();
@@ -446,7 +454,7 @@ function NewSubnetDialog({ sites, onDone }: { sites: AdSite[]; onDone: () => voi
   const mutation = useMutation({
     mutationFn: () => api.post("/api/sites/subnets", { name, siteDn: siteDn || undefined }),
     onSuccess: () => {
-      pushToast("success", "Subnetz erstellt.");
+      pushToast("success", t("sites.subnetCreated"));
       queryClient.invalidateQueries({ queryKey: ["ad-subnets"] });
       onDone();
     },
@@ -455,28 +463,28 @@ function NewSubnetDialog({ sites, onDone }: { sites: AdSite[]; onDone: () => voi
 
   return (
     <WindowsDialog
-      title="Neues Subnetz"
+      title={t("sites.newSubnet")}
       onClose={onDone}
       footer={
         <>
           <WindowsButton type="button" variant="primary" disabled={!name.trim() || mutation.isPending} onClick={() => mutation.mutate()}>
-            {mutation.isPending ? "Wird erstellt…" : "OK"}
+            {mutation.isPending ? t("sites.creating") : "OK"}
           </WindowsButton>
           <WindowsButton type="button" onClick={onDone}>
-            Abbrechen
+            {t("common.cancel")}
           </WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Präfix (CIDR, z. B. 192.168.1.0/24):</WinLabel>
+          <WinLabel>{t("sites.prefixCidr")}</WinLabel>
           <WinInput value={name} onChange={(e) => setName(e.target.value)} placeholder="192.168.1.0/24" autoFocus />
         </div>
         <div>
-          <WinLabel>Standort:</WinLabel>
+          <WinLabel>{t("sites.site")}</WinLabel>
           <WinSelect value={siteDn} onChange={(e) => setSiteDn(e.target.value)}>
-            <option value="">&lt;Keiner&gt;</option>
+            <option value="">{t("sites.none")}</option>
             {sites.map((s) => (
               <option key={s.dn} value={s.dn}>
                 {s.name}
@@ -490,6 +498,7 @@ function NewSubnetDialog({ sites, onDone }: { sites: AdSite[]; onDone: () => voi
 }
 
 function NewSiteLinkDialog({ sites, onDone }: { sites: AdSite[]; onDone: () => void }) {
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const [selectedSites, setSelectedSites] = useState<Set<string>>(new Set());
   const [cost, setCost] = useState("100");
@@ -506,7 +515,7 @@ function NewSiteLinkDialog({ sites, onDone }: { sites: AdSite[]; onDone: () => v
         replicationIntervalMinutes: Number(interval),
       }),
     onSuccess: () => {
-      pushToast("success", "Standortverknüpfung erstellt.");
+      pushToast("success", t("sites.siteLinkCreated"));
       queryClient.invalidateQueries({ queryKey: ["ad-site-links"] });
       onDone();
     },
@@ -526,26 +535,26 @@ function NewSiteLinkDialog({ sites, onDone }: { sites: AdSite[]; onDone: () => v
 
   return (
     <WindowsDialog
-      title="Neue Standortverknüpfung"
+      title={t("sites.newSiteLink")}
       onClose={onDone}
       footer={
         <>
           <WindowsButton type="button" variant="primary" disabled={!valid || mutation.isPending} onClick={() => mutation.mutate()}>
-            {mutation.isPending ? "Wird erstellt…" : "OK"}
+            {mutation.isPending ? t("sites.creating") : "OK"}
           </WindowsButton>
           <WindowsButton type="button" onClick={onDone}>
-            Abbrechen
+            {t("common.cancel")}
           </WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Name:</WinLabel>
+          <WinLabel>{t("sites.name")}</WinLabel>
           <WinInput value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </div>
         <div>
-          <WinLabel>Standorte in dieser Verknüpfung (mind. 2):</WinLabel>
+          <WinLabel>{t("sites.siteLinkSites")}</WinLabel>
           <div className="max-h-32 overflow-y-auto rounded-sm border border-slate-300 p-2 dark:border-slate-600">
             {sites.map((s) => (
               <label key={s.dn} className="flex items-center gap-2 text-sm text-slate-800 dark:text-slate-200">
@@ -557,11 +566,11 @@ function NewSiteLinkDialog({ sites, onDone }: { sites: AdSite[]; onDone: () => v
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <WinLabel>Kosten:</WinLabel>
+            <WinLabel>{t("sites.cost")}</WinLabel>
             <WinInput type="number" value={cost} onChange={(e) => setCost(e.target.value)} />
           </div>
           <div>
-            <WinLabel>Replizieren alle (Minuten):</WinLabel>
+            <WinLabel>{t("sites.replicationMinutes")}</WinLabel>
             <WinInput type="number" value={interval} onChange={(e) => setInterval(e.target.value)} />
           </div>
         </div>
@@ -570,22 +579,6 @@ function NewSiteLinkDialog({ sites, onDone }: { sites: AdSite[]; onDone: () => v
   );
 }
 
-const DIRECTION_LABEL: Record<AdTrust["direction"], string> = {
-  disabled: "Deaktiviert",
-  inbound: "Eingehend",
-  outbound: "Ausgehend",
-  bidirectional: "Bidirektional",
-  unknown: "Unbekannt",
-};
-
-const TYPE_LABEL: Record<AdTrust["type"], string> = {
-  downlevel: "Windows NT (downlevel)",
-  uplevel: "Active Directory",
-  mit: "MIT/Kerberos-Bereich",
-  dce: "DCE",
-  unknown: "Unbekannt",
-};
-
 /**
  * Real-only view — establishing a trust is inherently a two-sided operation requiring live
  * connectivity and credentials to the partner domain's own DC (samba-tool domain trust create),
@@ -593,28 +586,30 @@ const TYPE_LABEL: Record<AdTrust["type"], string> = {
  * Use `samba-tool domain trust create <domain> ...` on the DC directly to set one up.
  */
 function TrustsPanel() {
+  const { t } = useTranslation();
   const trustsQuery = useQuery({ queryKey: ["ad-trusts"], queryFn: () => api.get<AdTrust[]>("/api/sites/trusts") });
   const trusts = trustsQuery.data ?? [];
 
   return (
     <div>
-      <h2 className="mb-3 text-lg font-semibold text-slate-800 dark:text-slate-200">Vertrauensstellungen</h2>
+      <h2 className="mb-3 text-lg font-semibold text-slate-800 dark:text-slate-200">{t("sites.trusts")}</h2>
       <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-        Nur Anzeige. Eine Vertrauensstellung einzurichten erfordert eine Verbindung zur Partnerdomäne — verwende dafür{" "}
-        <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">samba-tool domain trust create</code> direkt auf dem Server.
+        {t("sites.trustsReadOnly")}
+        <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">samba-tool domain trust create</code>
+        {t("sites.trustsReadOnlySuffix")}
       </p>
       {trustsQuery.isLoading ? (
-        <p className="text-sm text-slate-400">Lade…</p>
+        <p className="text-sm text-slate-400">{t("common.loading")}</p>
       ) : trusts.length === 0 ? (
-        <p className="text-sm text-slate-400">Keine Vertrauensstellungen vorhanden.</p>
+        <p className="text-sm text-slate-400">{t("sites.noTrusts")}</p>
       ) : (
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-300 dark:border-slate-600">
-              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Name</th>
-              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Partnerdomäne</th>
-              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Richtung</th>
-              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Typ</th>
+              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("sites.name")}</th>
+              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("sites.partnerDomain")}</th>
+              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("sites.direction")}</th>
+              <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("sites.type")}</th>
             </tr>
           </thead>
           <tbody>
@@ -622,8 +617,8 @@ function TrustsPanel() {
               <tr key={trust.dn} className="border-b border-slate-100 dark:border-slate-800">
                 <td className="px-2 py-1 text-slate-700 dark:text-slate-300">{trust.name}</td>
                 <td className="px-2 py-1 text-slate-500 dark:text-slate-400">{trust.trustPartner ?? ""}</td>
-                <td className="px-2 py-1 text-slate-500 dark:text-slate-400">{DIRECTION_LABEL[trust.direction]}</td>
-                <td className="px-2 py-1 text-slate-500 dark:text-slate-400">{TYPE_LABEL[trust.type]}</td>
+                <td className="px-2 py-1 text-slate-500 dark:text-slate-400">{t(`sites.directionValue.${trust.direction}`)}</td>
+                <td className="px-2 py-1 text-slate-500 dark:text-slate-400">{t(`sites.typeValue.${trust.type}`)}</td>
               </tr>
             ))}
           </tbody>

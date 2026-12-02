@@ -1,12 +1,11 @@
 import { useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GpoObject, FolderPreference } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { useToastStore } from "../state/toastStore";
 import { ContextMenu, type ContextMenuEntry } from "../components/ContextMenu";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel, WinSelect, WinCheckbox } from "../components/WindowsDialog";
-
-const ACTION_LABELS: Record<FolderPreference["action"], string> = { C: "Erstellen", R: "Ersetzen", U: "Aktualisieren", D: "Löschen" };
 
 function FolderDialog({
   gpo,
@@ -21,6 +20,7 @@ function FolderDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const pushToast = useToastStore((s) => s.push);
   const [action, setAction] = useState<FolderPreference["action"]>(item?.action ?? "U");
   const [folderPath, setFolderPath] = useState(item?.path ?? "");
@@ -32,7 +32,7 @@ function FolderDialog({
     mutationFn: (body: unknown) =>
       item ? api.put(`/api/gpo/${gpo.guid}/folders/${scope}/${item.uid}`, body) : api.post(`/api/gpo/${gpo.guid}/folders/${scope}`, body),
     onSuccess: () => {
-      pushToast("success", item ? "Ordner aktualisiert." : "Ordner erstellt.");
+      pushToast("success", item ? t("gpo.folders.updated") : t("gpo.folders.created"));
       onSaved();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -42,7 +42,7 @@ function FolderDialog({
 
   return (
     <WindowsDialog
-      title={item ? "Eigenschaften für Ordner" : "Neue Eigenschaften für Ordner"}
+      title={item ? t("gpo.folders.editTitle") : t("gpo.folders.newTitle")}
       onClose={onClose}
       footer={
         <>
@@ -51,29 +51,29 @@ function FolderDialog({
             disabled={!valid || saveMutation.isPending}
             onClick={() => saveMutation.mutate({ action, scope, path: folderPath, readOnly, archive, hidden })}
           >
-            OK
+            {t("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Aktion:</WinLabel>
+          <WinLabel>{t("gpo.common.action")}</WinLabel>
           <WinSelect value={action} onChange={(e) => setAction(e.target.value as FolderPreference["action"])}>
-            <option value="C">Erstellen</option>
-            <option value="R">Ersetzen</option>
-            <option value="U">Aktualisieren</option>
-            <option value="D">Löschen</option>
+            <option value="C">{t("gpo.actions.C")}</option>
+            <option value="R">{t("gpo.actions.R")}</option>
+            <option value="U">{t("gpo.actions.U")}</option>
+            <option value="D">{t("gpo.actions.D")}</option>
           </WinSelect>
         </div>
         <div>
-          <WinLabel>Pfad:</WinLabel>
+          <WinLabel>{t("gpo.common.path")}</WinLabel>
           <WinInput value={folderPath} onChange={(e) => setFolderPath(e.target.value)} autoFocus />
         </div>
-        <WinCheckbox label="Schreibgeschützt" checked={readOnly} onChange={(e) => setReadOnly(e.target.checked)} />
-        <WinCheckbox label="Archiv" checked={archive} onChange={(e) => setArchive(e.target.checked)} />
-        <WinCheckbox label="Ausgeblendet" checked={hidden} onChange={(e) => setHidden(e.target.checked)} />
+        <WinCheckbox label={t("gpo.files.readOnly")} checked={readOnly} onChange={(e) => setReadOnly(e.target.checked)} />
+        <WinCheckbox label={t("gpo.files.archive")} checked={archive} onChange={(e) => setArchive(e.target.checked)} />
+        <WinCheckbox label={t("gpo.files.hidden")} checked={hidden} onChange={(e) => setHidden(e.target.checked)} />
       </div>
     </WindowsDialog>
   );
@@ -81,6 +81,7 @@ function FolderDialog({
 
 /** Mirrors real GPME's Einstellungen > Windows-Einstellungen > Ordner list view. */
 export function FoldersPanel({ gpo, scope }: { gpo: GpoObject; scope: "machine" | "user" }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
   const [menu, setMenu] = useState<{ x: number; y: number; item?: FolderPreference }>();
@@ -96,7 +97,7 @@ export function FoldersPanel({ gpo, scope }: { gpo: GpoObject; scope: "machine" 
   const deleteMutation = useMutation({
     mutationFn: (uid: string) => api.delete(`/api/gpo/${gpo.guid}/folders/${scope}/${uid}`),
     onSuccess: () => {
-      pushToast("success", "Ordner gelöscht.");
+      pushToast("success", t("gpo.folders.deleted"));
       invalidate();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -111,16 +112,16 @@ export function FoldersPanel({ gpo, scope }: { gpo: GpoObject; scope: "machine" 
   }
 
   const entries: ContextMenuEntry[] | undefined = menu && [
-    { label: "Neu", children: [{ label: "Ordner...", onClick: () => setEditing({}) }] },
+    { label: t("gpo.common.new"), children: [{ label: t("gpo.folders.newItem"), onClick: () => setEditing({}) }] },
     ...(menu.item
       ? ([
           { separator: true },
-          { label: "Eigenschaften...", onClick: () => setEditing({ item: menu.item }) },
+          { label: t("gpo.common.properties"), onClick: () => setEditing({ item: menu.item }) },
           {
-            label: "Löschen",
+            label: t("gpo.common.delete"),
             danger: true,
             onClick: () => {
-              if (confirm(`Ordner "${menu.item!.path}" wirklich löschen?`)) deleteMutation.mutate(menu.item!.uid);
+              if (confirm(t("gpo.folders.confirmDelete", { name: menu.item!.path }))) deleteMutation.mutate(menu.item!.uid);
             },
           },
         ] satisfies ContextMenuEntry[])
@@ -130,20 +131,20 @@ export function FoldersPanel({ gpo, scope }: { gpo: GpoObject; scope: "machine" 
   return (
     <div className="flex h-full flex-col" onContextMenu={(e) => handleContextMenu(e)}>
       <div className="border-b border-slate-200 pb-3 dark:border-slate-700">
-        <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">Ordner</h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400">Ordner für {scope === "machine" ? "Computer" : "Benutzer"}.</p>
+        <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">{t("gpo.folders.title")}</h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{t("gpo.folders.scopeDescription", { scope: t(`gpo.common.scope.${scope}`) })}</p>
       </div>
       <div className="flex-1 overflow-auto">
         {query.isLoading ? (
-          <p className="p-4 text-sm text-slate-400">Lade…</p>
+          <p className="p-4 text-sm text-slate-400">{t("common.loading")}</p>
         ) : items.length === 0 ? (
-          <div className="flex h-40 items-center justify-center text-sm text-slate-400">Rechtsklick → Neu, um einen Ordner hinzuzufügen.</div>
+          <div className="flex h-40 items-center justify-center text-sm text-slate-400">{t("gpo.folders.emptyHint")}</div>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-300 dark:border-slate-600">
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Pfad</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Aktion</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.path")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.action")}</th>
               </tr>
             </thead>
             <tbody>
@@ -155,7 +156,7 @@ export function FoldersPanel({ gpo, scope }: { gpo: GpoObject; scope: "machine" 
                   onContextMenu={(e) => handleContextMenu(e, item)}
                 >
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.path}</td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{ACTION_LABELS[item.action]}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{t(`gpo.actions.${item.action}`)}</td>
                 </tr>
               ))}
             </tbody>

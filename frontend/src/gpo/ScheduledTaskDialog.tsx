@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { GpoObject, ScheduledTaskPreference, TaskTrigger, TaskAction, TaskPrincipal, TaskSettings } from "@samba-admin/shared";
 import { api } from "../api/client";
@@ -7,40 +8,17 @@ import { useToastStore } from "../state/toastStore";
 import { TaskTriggerDialog } from "./TaskTriggerDialog";
 import { TaskActionDialog } from "./TaskActionDialog";
 
-const ACTION_OPTIONS = [
-  { value: "C", label: "Erstellen" },
-  { value: "R", label: "Ersetzen" },
-  { value: "U", label: "Aktualisieren" },
-  { value: "D", label: "Löschen" },
-];
+const ACTION_OPTIONS = ["C", "R", "U", "D"] as const;
 
 const ACCOUNT_LABELS: Record<TaskPrincipal["account"], string> = {
   SYSTEM: "SYSTEM",
-  "LOCAL SERVICE": "LOKALER DIENST",
-  "NETWORK SERVICE": "NETZWERKDIENST",
-  CURRENT_USER: "Aktueller Benutzer",
+  "LOCAL SERVICE": "LOCAL SERVICE",
+  "NETWORK SERVICE": "NETWORK SERVICE",
+  CURRENT_USER: "CURRENT_USER",
 };
-
-const TRIGGER_SUMMARY: Record<TaskTrigger["type"], (t: Extract<TaskTrigger, { type: TaskTrigger["type"] }>) => string> = {
-  time: () => "Einmalig",
-  daily: (t) => `Täglich, alle ${(t as Extract<TaskTrigger, { type: "daily" }>).daysInterval} Tag(e)`,
-  weekly: (t) => `Wöchentlich, alle ${(t as Extract<TaskTrigger, { type: "weekly" }>).weeksInterval} Woche(n)`,
-  monthly: () => "Monatlich",
-  monthlyDow: () => "Monatlich (Wochentage)",
-  logon: () => "Bei Anmeldung",
-  boot: () => "Beim Start",
-  idle: () => "Im Leerlauf",
-  registration: () => "Bei Erstellung/Änderung der Aufgabe",
-  sessionStateChange: (t) => `Sitzungsstatus: ${(t as Extract<TaskTrigger, { type: "sessionStateChange" }>).stateChange}`,
-};
-
-function actionSummary(a: TaskAction): string {
-  if (a.type === "exec") return `Programm starten: ${a.command}`;
-  if (a.type === "sendEmail") return `E-Mail senden an ${a.to ?? "?"}`;
-  return `Nachricht anzeigen: ${a.title}`;
-}
 
 function useSaveTask(gpo: GpoObject, scope: "machine" | "user", uid: string | undefined, onSaved: () => void) {
+  const { t } = useTranslation();
   const pushToast = useToastStore((s) => s.push);
   return useMutation({
     mutationFn: (body: unknown) =>
@@ -48,7 +26,7 @@ function useSaveTask(gpo: GpoObject, scope: "machine" | "user", uid: string | un
         ? api.put(`/api/gpo/${gpo.guid}/scheduledtasks/${scope}/${uid}`, body)
         : api.post(`/api/gpo/${gpo.guid}/scheduledtasks/${scope}`, body),
     onSuccess: () => {
-      pushToast("success", uid ? "Geplante Aufgabe aktualisiert." : "Geplante Aufgabe erstellt.");
+      pushToast("success", uid ? t("gpo.scheduledTasks.updated") : t("gpo.scheduledTasks.created"));
       onSaved();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -69,6 +47,18 @@ export function ScheduledTaskDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
+  const triggerSummary = (trigger: TaskTrigger) => {
+    if (trigger.type === "daily") return t("gpo.scheduledTasks.triggerSummary.daily", { interval: trigger.daysInterval });
+    if (trigger.type === "weekly") return t("gpo.scheduledTasks.triggerSummary.weekly", { interval: trigger.weeksInterval });
+    if (trigger.type === "sessionStateChange") return t("gpo.scheduledTasks.triggerSummary.sessionStateChange", { state: t(`gpo.taskTrigger.sessionEvents.${trigger.stateChange}`) });
+    return t(`gpo.taskTrigger.types.${trigger.type}`);
+  };
+  const actionSummary = (action: TaskAction) => {
+    if (action.type === "exec") return t("gpo.scheduledTasks.actionSummary.exec", { command: action.command });
+    if (action.type === "sendEmail") return t("gpo.scheduledTasks.actionSummary.sendEmail", { recipient: action.to ?? "?" });
+    return t("gpo.scheduledTasks.actionSummary.showMessage", { title: action.title });
+  };
   const defaultsQuery = useQuery({
     queryKey: ["gpp-scheduledtasks-defaults"],
     queryFn: () => api.get<{ settings: TaskSettings; principal: TaskPrincipal }>(`/api/gpo/scheduledtasks-defaults`),
@@ -114,14 +104,14 @@ export function ScheduledTaskDialog({
   return (
     <>
       <WindowsDialog
-        title={item ? `Eigenschaften für ${item.name}` : "Neue Aufgabe"}
+        title={item ? t("gpo.scheduledTasks.editTitle", { name: item.name }) : t("gpo.scheduledTasks.newTitle")}
         onClose={onClose}
         maxWidthClassName="max-w-2xl"
         tabs={[
-          { id: "general", label: "Allgemein" },
-          { id: "triggers", label: "Trigger" },
-          { id: "actions", label: "Aktionen" },
-          { id: "settings", label: "Einstellungen" },
+          { id: "general", label: t("gpo.scheduledTasks.tabs.general") },
+          { id: "triggers", label: t("gpo.scheduledTasks.tabs.triggers") },
+          { id: "actions", label: t("gpo.scheduledTasks.tabs.actions") },
+          { id: "settings", label: t("gpo.scheduledTasks.tabs.settings") },
         ]}
         activeTab={tab}
         onTabChange={setTab}
@@ -144,61 +134,61 @@ export function ScheduledTaskDialog({
                 })
               }
             >
-              OK
+              {t("gpo.common.ok")}
             </WindowsButton>
-            <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+            <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
           </>
         }
       >
         {tab === "general" && (
           <div className="space-y-3">
             <div>
-              <WinLabel>Aktion (Gruppenrichtlinie):</WinLabel>
+              <WinLabel>{t("gpo.scheduledTasks.groupPolicyAction")}</WinLabel>
               <WinSelect value={gpoAction} onChange={(e) => setGpoAction(e.target.value as ScheduledTaskPreference["action"])}>
-                {ACTION_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
+                {ACTION_OPTIONS.map((actionCode) => (
+                  <option key={actionCode} value={actionCode}>
+                    {t(`gpo.actions.${actionCode}`)}
                   </option>
                 ))}
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Name:</WinLabel>
+              <WinLabel>{t("gpo.common.name")}</WinLabel>
               <WinInput value={name} onChange={(e) => setName(e.target.value)} autoFocus />
             </div>
             <div>
-              <WinLabel>Beschreibung:</WinLabel>
+              <WinLabel>{t("gpo.common.description")}</WinLabel>
               <WinTextarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
             </div>
             <WinCheckbox
-              label="Sofortige Aufgabe (läuft einmalig beim nächsten Richtlinien-Update, keine Trigger)"
+              label={t("gpo.scheduledTasks.immediate")}
               checked={immediate}
               onChange={(e) => setImmediate(e.target.checked)}
             />
             <fieldset className="rounded-sm border border-slate-300 p-3 dark:border-slate-600">
-              <legend className="px-1 text-xs text-slate-600 dark:text-slate-400">Sicherheitsoptionen</legend>
+              <legend className="px-1 text-xs text-slate-600 dark:text-slate-400">{t("gpo.scheduledTasks.securityOptions")}</legend>
               <div className="space-y-2">
                 <div>
-                  <WinLabel>Ausführen als:</WinLabel>
+                  <WinLabel>{t("gpo.scheduledTasks.runAs")}</WinLabel>
                   <WinSelect
                     value={principal.account}
                     onChange={(e) => setPrincipal({ ...principal, account: e.target.value as TaskPrincipal["account"] })}
                   >
                     {(Object.keys(ACCOUNT_LABELS) as TaskPrincipal["account"][]).map((acc) => (
                       <option key={acc} value={acc}>
-                        {ACCOUNT_LABELS[acc]}
+                        {acc === "CURRENT_USER" ? t("gpo.scheduledTasks.currentUser") : ACCOUNT_LABELS[acc]}
                       </option>
                     ))}
                   </WinSelect>
                 </div>
                 <div>
-                  <WinLabel>Ausführen mit höchsten Rechten:</WinLabel>
+                  <WinLabel>{t("gpo.scheduledTasks.runWithHighestPrivileges")}</WinLabel>
                   <WinSelect
                     value={principal.runLevel}
                     onChange={(e) => setPrincipal({ ...principal, runLevel: e.target.value as TaskPrincipal["runLevel"] })}
                   >
-                    <option value="LeastPrivilege">Nein</option>
-                    <option value="HighestAvailable">Ja</option>
+                    <option value="LeastPrivilege">{t("common.no")}</option>
+                    <option value="HighestAvailable">{t("common.yes")}</option>
                   </WinSelect>
                 </div>
               </div>
@@ -210,38 +200,38 @@ export function ScheduledTaskDialog({
           <div className="space-y-3">
             {immediate ? (
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                Sofortige Aufgaben haben keine Trigger — sie laufen einmalig beim nächsten Richtlinien-Update.
+                {t("gpo.scheduledTasks.immediateHint")}
               </p>
             ) : (
               <>
                 {triggers.length === 0 ? (
-                  <p className="text-sm text-slate-400">Keine Trigger. Mindestens einer wird benötigt.</p>
+                  <p className="text-sm text-slate-400">{t("gpo.scheduledTasks.noTriggers")}</p>
                 ) : (
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-slate-300 dark:border-slate-600">
-                        <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Details</th>
-                        <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Aktiviert</th>
+                        <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.scheduledTasks.details")}</th>
+                        <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.taskTrigger.enabled")}</th>
                         <th />
                       </tr>
                     </thead>
                     <tbody>
-                      {triggers.map((t) => (
-                        <tr key={t.uid} className="border-b border-slate-100 dark:border-slate-800">
+                      {triggers.map((trigger) => (
+                        <tr key={trigger.uid} className="border-b border-slate-100 dark:border-slate-800">
                           <td
                             className="cursor-pointer px-2 py-1 text-slate-700 dark:text-slate-300"
-                            onClick={() => setEditingTrigger({ trigger: t })}
+                            onClick={() => setEditingTrigger({ trigger })}
                           >
-                            {TRIGGER_SUMMARY[t.type](t as never)}
+                            {triggerSummary(trigger)}
                           </td>
-                          <td className="px-2 py-1 text-slate-700 dark:text-slate-300">{t.enabled ? "Ja" : "Nein"}</td>
+                          <td className="px-2 py-1 text-slate-700 dark:text-slate-300">{trigger.enabled ? t("common.yes") : t("common.no")}</td>
                           <td className="px-2 py-1 text-right">
                             <button
                               type="button"
                               className="text-xs text-red-600 hover:underline"
-                              onClick={() => setTriggers(triggers.filter((x) => x.uid !== t.uid))}
+                              onClick={() => setTriggers(triggers.filter((x) => x.uid !== trigger.uid))}
                             >
-                              Entfernen
+                              {t("gpo.common.remove")}
                             </button>
                           </td>
                         </tr>
@@ -249,7 +239,7 @@ export function ScheduledTaskDialog({
                     </tbody>
                   </table>
                 )}
-                <WindowsButton onClick={() => setEditingTrigger({})}>Neu...</WindowsButton>
+                <WindowsButton onClick={() => setEditingTrigger({})}>{t("gpo.common.new")}...</WindowsButton>
               </>
             )}
           </div>
@@ -258,12 +248,12 @@ export function ScheduledTaskDialog({
         {tab === "actions" && (
           <div className="space-y-3">
             {actions.length === 0 ? (
-              <p className="text-sm text-slate-400">Keine Aktionen. Mindestens eine wird benötigt.</p>
+              <p className="text-sm text-slate-400">{t("gpo.scheduledTasks.noActions")}</p>
             ) : (
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-300 dark:border-slate-600">
-                    <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">Details</th>
+                    <th className="px-2 py-1 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.scheduledTasks.details")}</th>
                     <th />
                   </tr>
                 </thead>
@@ -279,7 +269,7 @@ export function ScheduledTaskDialog({
                           className="text-xs text-red-600 hover:underline"
                           onClick={() => setActions(actions.filter((x) => x.uid !== a.uid))}
                         >
-                          Entfernen
+                          {t("gpo.common.remove")}
                         </button>
                       </td>
                     </tr>
@@ -287,68 +277,68 @@ export function ScheduledTaskDialog({
                 </tbody>
               </table>
             )}
-            <WindowsButton onClick={() => setEditingAction({})}>Neu...</WindowsButton>
+            <WindowsButton onClick={() => setEditingAction({})}>{t("gpo.common.new")}...</WindowsButton>
           </div>
         )}
 
         {tab === "settings" && (
           <div className="space-y-2">
-            <WinCheckbox label="Aktiviert" checked={settings.enabled} onChange={(e) => setSettings({ ...settings, enabled: e.target.checked })} />
-            <WinCheckbox label="Ausgeblendet" checked={settings.hidden} onChange={(e) => setSettings({ ...settings, hidden: e.target.checked })} />
+            <WinCheckbox label={t("gpo.taskTrigger.enabled")} checked={settings.enabled} onChange={(e) => setSettings({ ...settings, enabled: e.target.checked })} />
+            <WinCheckbox label={t("gpo.scheduledTasks.hidden")} checked={settings.hidden} onChange={(e) => setSettings({ ...settings, hidden: e.target.checked })} />
             <WinCheckbox
-              label="Ausführen auf Anforderung zulassen"
+              label={t("gpo.scheduledTasks.allowStartOnDemand")}
               checked={settings.allowStartOnDemand}
               onChange={(e) => setSettings({ ...settings, allowStartOnDemand: e.target.checked })}
             />
             <WinCheckbox
-              label="Geplante Startzeit nachholen, sobald möglich"
+              label={t("gpo.scheduledTasks.startWhenAvailable")}
               checked={settings.startWhenAvailable}
               onChange={(e) => setSettings({ ...settings, startWhenAvailable: e.target.checked })}
             />
             <WinCheckbox
-              label="Nur starten, wenn Netzwerkverbindung verfügbar ist"
+              label={t("gpo.scheduledTasks.runOnlyIfNetworkAvailable")}
               checked={settings.runOnlyIfNetworkAvailable}
               onChange={(e) => setSettings({ ...settings, runOnlyIfNetworkAvailable: e.target.checked })}
             />
             <WinCheckbox
-              label="Nur starten, wenn Computer im Leerlauf ist"
+              label={t("gpo.scheduledTasks.runOnlyIfIdle")}
               checked={settings.runOnlyIfIdle}
               onChange={(e) => setSettings({ ...settings, runOnlyIfIdle: e.target.checked })}
             />
             <WinCheckbox
-              label="Nicht starten, falls Computer im Akkubetrieb ist"
+              label={t("gpo.scheduledTasks.disallowStartOnBattery")}
               checked={settings.disallowStartIfOnBatteries}
               onChange={(e) => setSettings({ ...settings, disallowStartIfOnBatteries: e.target.checked })}
             />
             <WinCheckbox
-              label="Beenden, falls Computer in Akkubetrieb wechselt"
+              label={t("gpo.scheduledTasks.stopOnBattery")}
               checked={settings.stopIfGoingOnBatteries}
               onChange={(e) => setSettings({ ...settings, stopIfGoingOnBatteries: e.target.checked })}
             />
             <WinCheckbox
-              label="Computer zum Ausführen der Aufgabe reaktivieren"
+              label={t("gpo.scheduledTasks.wakeToRun")}
               checked={settings.wakeToRun}
               onChange={(e) => setSettings({ ...settings, wakeToRun: e.target.checked })}
             />
             <WinCheckbox
-              label="Bei Bedarf Beenden des Vorgangs zulassen"
+              label={t("gpo.scheduledTasks.allowHardTerminate")}
               checked={settings.allowHardTerminate}
               onChange={(e) => setSettings({ ...settings, allowHardTerminate: e.target.checked })}
             />
             <div>
-              <WinLabel>Mehrfachinstanzen-Regel:</WinLabel>
+              <WinLabel>{t("gpo.scheduledTasks.multipleInstancesPolicy")}</WinLabel>
               <WinSelect
                 value={settings.multipleInstancesPolicy}
                 onChange={(e) => setSettings({ ...settings, multipleInstancesPolicy: e.target.value as TaskSettings["multipleInstancesPolicy"] })}
               >
-                <option value="Parallel">Neue Instanz parallel ausführen</option>
-                <option value="Queue">Neue Instanz in Warteschlange stellen</option>
-                <option value="IgnoreNew">Keine neue Instanz starten</option>
-                <option value="StopExisting">Vorhandene Instanz beenden</option>
+                <option value="Parallel">{t("gpo.scheduledTasks.instancePolicies.Parallel")}</option>
+                <option value="Queue">{t("gpo.scheduledTasks.instancePolicies.Queue")}</option>
+                <option value="IgnoreNew">{t("gpo.scheduledTasks.instancePolicies.IgnoreNew")}</option>
+                <option value="StopExisting">{t("gpo.scheduledTasks.instancePolicies.StopExisting")}</option>
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Ausführungszeitlimit (Minuten, 0 = kein Limit):</WinLabel>
+              <WinLabel>{t("gpo.scheduledTasks.executionTimeLimit")}</WinLabel>
               <WinInput
                 type="number"
                 min={0}
@@ -357,7 +347,7 @@ export function ScheduledTaskDialog({
               />
             </div>
             <div>
-              <WinLabel>Priorität (0 = höchste, 10 = niedrigste):</WinLabel>
+              <WinLabel>{t("gpo.scheduledTasks.priority")}</WinLabel>
               <WinInput
                 type="number"
                 min={0}

@@ -1,47 +1,10 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { TaskTrigger, Weekday, MonthName } from "@samba-admin/shared";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel, WinSelect, WinCheckbox } from "../components/WindowsDialog";
 
-const TRIGGER_TYPE_LABELS: Record<TaskTrigger["type"], string> = {
-  time: "Einmalig",
-  daily: "Täglich",
-  weekly: "Wöchentlich",
-  monthly: "Monatlich (Tage)",
-  monthlyDow: "Monatlich (Wochentage)",
-  logon: "Bei Anmeldung",
-  boot: "Beim Start",
-  idle: "Im Leerlauf",
-  registration: "Bei Erstellung/Änderung der Aufgabe",
-  sessionStateChange: "Bei einer Sitzungsstatusänderung",
-};
-
-const WEEKDAY_LABELS: Record<Weekday, string> = {
-  Monday: "Montag",
-  Tuesday: "Dienstag",
-  Wednesday: "Mittwoch",
-  Thursday: "Donnerstag",
-  Friday: "Freitag",
-  Saturday: "Samstag",
-  Sunday: "Sonntag",
-};
-
-const MONTH_LABELS: Record<MonthName, string> = {
-  January: "Januar",
-  February: "Februar",
-  March: "März",
-  April: "April",
-  May: "Mai",
-  June: "Juni",
-  July: "Juli",
-  August: "August",
-  September: "September",
-  October: "Oktober",
-  November: "November",
-  December: "Dezember",
-};
-
-const WEEKDAYS = Object.keys(WEEKDAY_LABELS) as Weekday[];
-const MONTHS = Object.keys(MONTH_LABELS) as MonthName[];
+const WEEKDAYS: Weekday[] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const MONTHS: MonthName[] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 function nowLocal(): string {
   const d = new Date();
@@ -94,6 +57,7 @@ export function TaskTriggerDialog({
   onClose: () => void;
   onSave: (t: TaskTrigger) => void;
 }) {
+  const { t: translate } = useTranslation();
   const [t, setT] = useState<TaskTrigger>(trigger ?? makeDefaultTrigger("daily"));
 
   function changeType(type: TaskTrigger["type"]) {
@@ -112,25 +76,25 @@ export function TaskTriggerDialog({
 
   return (
     <WindowsDialog
-      title="Neuer Trigger"
+      title={translate("gpo.taskTrigger.newTitle")}
       onClose={onClose}
       maxWidthClassName="max-w-lg"
       footer={
         <>
           <WindowsButton variant="primary" onClick={() => onSave(t)}>
-            OK
+            {translate("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{translate("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Aufgabe beginnen:</WinLabel>
+          <WinLabel>{translate("gpo.taskTrigger.beginTask")}</WinLabel>
           <WinSelect value={t.type} onChange={(e) => changeType(e.target.value as TaskTrigger["type"])}>
-            {(Object.keys(TRIGGER_TYPE_LABELS) as TaskTrigger["type"][]).map((type) => (
+            {(["time", "daily", "weekly", "monthly", "monthlyDow", "logon", "boot", "idle", "registration", "sessionStateChange"] as const).map((type) => (
               <option key={type} value={type}>
-                {TRIGGER_TYPE_LABELS[type]}
+                {translate(`gpo.taskTrigger.types.${type}`)}
               </option>
             ))}
           </WinSelect>
@@ -138,7 +102,7 @@ export function TaskTriggerDialog({
 
         {needsStartBoundary && (
           <div>
-            <WinLabel>Start:</WinLabel>
+            <WinLabel>{translate("gpo.taskTrigger.start")}</WinLabel>
             <WinInput
               type="datetime-local"
               value={toLocalInput(t.startBoundary)}
@@ -149,7 +113,7 @@ export function TaskTriggerDialog({
 
         {t.type === "daily" && (
           <div>
-            <WinLabel>Wiederholen alle (Tage):</WinLabel>
+            <WinLabel>{translate("gpo.taskTrigger.repeatDays")}</WinLabel>
             <WinInput
               type="number"
               min={1}
@@ -163,7 +127,7 @@ export function TaskTriggerDialog({
         {t.type === "weekly" && (
           <>
             <div>
-              <WinLabel>Wiederholen alle (Wochen):</WinLabel>
+              <WinLabel>{translate("gpo.taskTrigger.repeatWeeks")}</WinLabel>
               <WinInput
                 type="number"
                 min={1}
@@ -173,12 +137,12 @@ export function TaskTriggerDialog({
               />
             </div>
             <fieldset className="rounded-sm border border-slate-300 p-3 dark:border-slate-600">
-              <legend className="px-1 text-xs text-slate-600 dark:text-slate-400">Wochentage</legend>
+              <legend className="px-1 text-xs text-slate-600 dark:text-slate-400">{translate("gpo.taskTrigger.weekdays")}</legend>
               <div className="grid grid-cols-2 gap-1">
                 {WEEKDAYS.map((d) => (
                   <WinCheckbox
                     key={d}
-                    label={WEEKDAY_LABELS[d]}
+                    label={translate(`gpo.taskTrigger.weekdayNames.${d}`)}
                     checked={t.daysOfWeek.includes(d)}
                     onChange={() => setT({ ...t, daysOfWeek: toggleWeekday(t.daysOfWeek, d) })}
                   />
@@ -191,19 +155,19 @@ export function TaskTriggerDialog({
         {t.type === "monthly" && (
           <>
             <div>
-              <WinLabel>Tage im Monat (kommagetrennt, z.B. 1,15 oder Last):</WinLabel>
+              <WinLabel>{translate("gpo.taskTrigger.daysInMonth")}</WinLabel>
               <WinInput
                 value={t.daysOfMonth.join(",")}
                 onChange={(e) => setT({ ...t, daysOfMonth: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })}
               />
             </div>
             <fieldset className="rounded-sm border border-slate-300 p-3 dark:border-slate-600">
-              <legend className="px-1 text-xs text-slate-600 dark:text-slate-400">Monate</legend>
+              <legend className="px-1 text-xs text-slate-600 dark:text-slate-400">{translate("gpo.taskTrigger.months")}</legend>
               <div className="grid grid-cols-3 gap-1">
                 {MONTHS.map((m) => (
                   <WinCheckbox
                     key={m}
-                    label={MONTH_LABELS[m]}
+                    label={translate(`gpo.taskTrigger.monthNames.${m}`)}
                     checked={t.months.includes(m)}
                     onChange={() => setT({ ...t, months: toggleMonth(t.months, m) })}
                   />
@@ -216,19 +180,19 @@ export function TaskTriggerDialog({
         {t.type === "monthlyDow" && (
           <>
             <div>
-              <WinLabel>Wochen im Monat (kommagetrennt, 1-4 oder Last):</WinLabel>
+              <WinLabel>{translate("gpo.taskTrigger.weeksInMonth")}</WinLabel>
               <WinInput
                 value={t.weeks.join(",")}
                 onChange={(e) => setT({ ...t, weeks: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })}
               />
             </div>
             <fieldset className="rounded-sm border border-slate-300 p-3 dark:border-slate-600">
-              <legend className="px-1 text-xs text-slate-600 dark:text-slate-400">Wochentage</legend>
+              <legend className="px-1 text-xs text-slate-600 dark:text-slate-400">{translate("gpo.taskTrigger.weekdays")}</legend>
               <div className="grid grid-cols-2 gap-1">
                 {WEEKDAYS.map((d) => (
                   <WinCheckbox
                     key={d}
-                    label={WEEKDAY_LABELS[d]}
+                    label={translate(`gpo.taskTrigger.weekdayNames.${d}`)}
                     checked={t.daysOfWeek.includes(d)}
                     onChange={() => setT({ ...t, daysOfWeek: toggleWeekday(t.daysOfWeek, d) })}
                   />
@@ -236,12 +200,12 @@ export function TaskTriggerDialog({
               </div>
             </fieldset>
             <fieldset className="rounded-sm border border-slate-300 p-3 dark:border-slate-600">
-              <legend className="px-1 text-xs text-slate-600 dark:text-slate-400">Monate</legend>
+              <legend className="px-1 text-xs text-slate-600 dark:text-slate-400">{translate("gpo.taskTrigger.months")}</legend>
               <div className="grid grid-cols-3 gap-1">
                 {MONTHS.map((m) => (
                   <WinCheckbox
                     key={m}
-                    label={MONTH_LABELS[m]}
+                    label={translate(`gpo.taskTrigger.monthNames.${m}`)}
                     checked={t.months.includes(m)}
                     onChange={() => setT({ ...t, months: toggleMonth(t.months, m) })}
                   />
@@ -253,7 +217,7 @@ export function TaskTriggerDialog({
 
         {t.type === "logon" && (
           <div>
-            <WinLabel>Bestimmter Benutzer (leer = beliebiger Benutzer):</WinLabel>
+            <WinLabel>{translate("gpo.taskTrigger.specificUser")}</WinLabel>
             <WinInput value={t.userId ?? ""} onChange={(e) => setT({ ...t, userId: e.target.value || undefined })} />
           </div>
         )}
@@ -261,21 +225,21 @@ export function TaskTriggerDialog({
         {t.type === "sessionStateChange" && (
           <>
             <div>
-              <WinLabel>Ereignis:</WinLabel>
+              <WinLabel>{translate("gpo.taskTrigger.event")}</WinLabel>
               <WinSelect
                 value={t.stateChange}
                 onChange={(e) => setT({ ...t, stateChange: e.target.value as typeof t.stateChange })}
               >
-                <option value="ConsoleConnect">Verbindung mit lokaler Sitzung</option>
-                <option value="ConsoleDisconnect">Trennung von lokaler Sitzung</option>
-                <option value="RemoteConnect">Verbindung über Remotedesktop</option>
-                <option value="RemoteDisconnect">Trennung von Remotedesktop</option>
-                <option value="SessionLock">Sperren des Arbeitsplatzes</option>
-                <option value="SessionUnlock">Entsperren des Arbeitsplatzes</option>
+                <option value="ConsoleConnect">{translate("gpo.taskTrigger.sessionEvents.ConsoleConnect")}</option>
+                <option value="ConsoleDisconnect">{translate("gpo.taskTrigger.sessionEvents.ConsoleDisconnect")}</option>
+                <option value="RemoteConnect">{translate("gpo.taskTrigger.sessionEvents.RemoteConnect")}</option>
+                <option value="RemoteDisconnect">{translate("gpo.taskTrigger.sessionEvents.RemoteDisconnect")}</option>
+                <option value="SessionLock">{translate("gpo.taskTrigger.sessionEvents.SessionLock")}</option>
+                <option value="SessionUnlock">{translate("gpo.taskTrigger.sessionEvents.SessionUnlock")}</option>
               </WinSelect>
             </div>
             <div>
-              <WinLabel>Bestimmter Benutzer (leer = beliebiger Benutzer):</WinLabel>
+              <WinLabel>{translate("gpo.taskTrigger.specificUser")}</WinLabel>
               <WinInput value={t.userId ?? ""} onChange={(e) => setT({ ...t, userId: e.target.value || undefined })} />
             </div>
           </>
@@ -283,7 +247,7 @@ export function TaskTriggerDialog({
 
         {(t.type === "boot" || t.type === "registration" || t.type === "logon") && (
           <div>
-            <WinLabel>Verzögerung (Minuten):</WinLabel>
+            <WinLabel>{translate("gpo.taskTrigger.delayMinutes")}</WinLabel>
             <WinInput
               type="number"
               min={0}
@@ -293,7 +257,7 @@ export function TaskTriggerDialog({
           </div>
         )}
 
-        <WinCheckbox label="Aktiviert" checked={t.enabled} onChange={(e) => setT({ ...t, enabled: e.target.checked })} />
+        <WinCheckbox label={translate("gpo.taskTrigger.enabled")} checked={t.enabled} onChange={(e) => setT({ ...t, enabled: e.target.checked })} />
       </div>
     </WindowsDialog>
   );

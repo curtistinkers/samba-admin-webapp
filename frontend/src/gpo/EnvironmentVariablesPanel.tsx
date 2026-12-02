@@ -1,17 +1,11 @@
 import { useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GpoObject, EnvironmentVariablePreference } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { useToastStore } from "../state/toastStore";
 import { ContextMenu, type ContextMenuEntry } from "../components/ContextMenu";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel, WinSelect, WinCheckbox } from "../components/WindowsDialog";
-
-const ACTION_LABELS: Record<EnvironmentVariablePreference["action"], string> = {
-  C: "Erstellen",
-  R: "Ersetzen",
-  U: "Aktualisieren",
-  D: "Löschen",
-};
 
 function EnvironmentVariableDialog({
   gpo,
@@ -26,6 +20,7 @@ function EnvironmentVariableDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const pushToast = useToastStore((s) => s.push);
   const [action, setAction] = useState<EnvironmentVariablePreference["action"]>(item?.action ?? "U");
   const [name, setName] = useState(item?.name ?? "");
@@ -37,7 +32,7 @@ function EnvironmentVariableDialog({
     mutationFn: (body: unknown) =>
       item ? api.put(`/api/gpo/${gpo.guid}/envvars/${scope}/${item.uid}`, body) : api.post(`/api/gpo/${gpo.guid}/envvars/${scope}`, body),
     onSuccess: () => {
-      pushToast("success", item ? "Umgebungsvariable aktualisiert." : "Umgebungsvariable erstellt.");
+      pushToast("success", item ? t("gpo.environmentVariables.updated") : t("gpo.environmentVariables.created"));
       onSaved();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -47,7 +42,7 @@ function EnvironmentVariableDialog({
 
   return (
     <WindowsDialog
-      title={item ? "Eigenschaften für Umgebungsvariable" : "Neue Eigenschaften für Umgebungsvariable"}
+      title={item ? t("gpo.environmentVariables.editTitle") : t("gpo.environmentVariables.newTitle")}
       onClose={onClose}
       footer={
         <>
@@ -56,39 +51,39 @@ function EnvironmentVariableDialog({
             disabled={!valid || saveMutation.isPending}
             onClick={() => saveMutation.mutate({ action, scope, name, value, userVariable, partial })}
           >
-            OK
+            {t("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Aktion:</WinLabel>
+          <WinLabel>{t("gpo.common.action")}</WinLabel>
           <WinSelect value={action} onChange={(e) => setAction(e.target.value as EnvironmentVariablePreference["action"])}>
-            <option value="C">Erstellen</option>
-            <option value="R">Ersetzen</option>
-            <option value="U">Aktualisieren</option>
-            <option value="D">Löschen</option>
+            <option value="C">{t("gpo.actions.C")}</option>
+            <option value="R">{t("gpo.actions.R")}</option>
+            <option value="U">{t("gpo.actions.U")}</option>
+            <option value="D">{t("gpo.actions.D")}</option>
           </WinSelect>
         </div>
         <div>
-          <WinLabel>Variable ist:</WinLabel>
+          <WinLabel>{t("gpo.environmentVariables.variableType")}</WinLabel>
           <WinSelect value={userVariable ? "user" : "system"} onChange={(e) => setUserVariable(e.target.value === "user")}>
-            <option value="user">Benutzervariable</option>
-            <option value="system">Systemvariable</option>
+            <option value="user">{t("gpo.environmentVariables.userVariable")}</option>
+            <option value="system">{t("gpo.environmentVariables.systemVariable")}</option>
           </WinSelect>
         </div>
         <div>
-          <WinLabel>Name:</WinLabel>
+          <WinLabel>{t("gpo.common.name")}</WinLabel>
           <WinInput value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </div>
         <div>
-          <WinLabel>Wert:</WinLabel>
+          <WinLabel>{t("gpo.common.value")}</WinLabel>
           <WinInput value={value} onChange={(e) => setValue(e.target.value)} />
         </div>
         <WinCheckbox
-          label="An vorhandenen Wert im übergeordneten Prozess anhängen"
+          label={t("gpo.environmentVariables.append")}
           checked={partial}
           onChange={(e) => setPartial(e.target.checked)}
         />
@@ -99,6 +94,7 @@ function EnvironmentVariableDialog({
 
 /** Mirrors real GPME's Einstellungen > Windows-Einstellungen > Umgebungsvariablen list view. */
 export function EnvironmentVariablesPanel({ gpo, scope }: { gpo: GpoObject; scope: "machine" | "user" }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
   const [menu, setMenu] = useState<{ x: number; y: number; item?: EnvironmentVariablePreference }>();
@@ -114,7 +110,7 @@ export function EnvironmentVariablesPanel({ gpo, scope }: { gpo: GpoObject; scop
   const deleteMutation = useMutation({
     mutationFn: (uid: string) => api.delete(`/api/gpo/${gpo.guid}/envvars/${scope}/${uid}`),
     onSuccess: () => {
-      pushToast("success", "Umgebungsvariable gelöscht.");
+      pushToast("success", t("gpo.environmentVariables.deleted"));
       invalidate();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -129,16 +125,16 @@ export function EnvironmentVariablesPanel({ gpo, scope }: { gpo: GpoObject; scop
   }
 
   const entries: ContextMenuEntry[] | undefined = menu && [
-    { label: "Neu", children: [{ label: "Umgebungsvariable...", onClick: () => setEditing({}) }] },
+    { label: t("gpo.common.new"), children: [{ label: t("gpo.environmentVariables.newItem"), onClick: () => setEditing({}) }] },
     ...(menu.item
       ? ([
           { separator: true },
-          { label: "Eigenschaften...", onClick: () => setEditing({ item: menu.item }) },
+          { label: t("gpo.common.properties"), onClick: () => setEditing({ item: menu.item }) },
           {
-            label: "Löschen",
+            label: t("gpo.common.delete"),
             danger: true,
             onClick: () => {
-              if (confirm(`Umgebungsvariable "${menu.item!.name}" wirklich löschen?`)) deleteMutation.mutate(menu.item!.uid);
+              if (confirm(t("gpo.environmentVariables.confirmDelete", { name: menu.item!.name }))) deleteMutation.mutate(menu.item!.uid);
             },
           },
         ] satisfies ContextMenuEntry[])
@@ -148,24 +144,22 @@ export function EnvironmentVariablesPanel({ gpo, scope }: { gpo: GpoObject; scop
   return (
     <div className="flex h-full flex-col" onContextMenu={(e) => handleContextMenu(e)}>
       <div className="border-b border-slate-200 pb-3 dark:border-slate-700">
-        <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">Umgebungsvariablen</h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Umgebungsvariablen für {scope === "machine" ? "Computer" : "Benutzer"}.
-        </p>
+        <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">{t("gpo.environmentVariables.title")}</h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{t("gpo.environmentVariables.scopeDescription", { scope: t(`gpo.common.scope.${scope}`) })}</p>
       </div>
       <div className="flex-1 overflow-auto">
         {query.isLoading ? (
-          <p className="p-4 text-sm text-slate-400">Lade…</p>
+          <p className="p-4 text-sm text-slate-400">{t("common.loading")}</p>
         ) : items.length === 0 ? (
-          <div className="flex h-40 items-center justify-center text-sm text-slate-400">Rechtsklick → Neu, um eine Variable hinzuzufügen.</div>
+          <div className="flex h-40 items-center justify-center text-sm text-slate-400">{t("gpo.environmentVariables.emptyHint")}</div>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-300 dark:border-slate-600">
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Name</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Wert</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Typ</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Aktion</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.name")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.value")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.type")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.action")}</th>
               </tr>
             </thead>
             <tbody>
@@ -178,8 +172,8 @@ export function EnvironmentVariablesPanel({ gpo, scope }: { gpo: GpoObject; scop
                 >
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.name}</td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.value}</td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.userVariable ? "Benutzer" : "System"}</td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{ACTION_LABELS[item.action]}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.userVariable ? t("gpo.common.user") : t("gpo.common.system")}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{t(`gpo.actions.${item.action}`)}</td>
                 </tr>
               ))}
             </tbody>

@@ -1,12 +1,11 @@
 import { useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GpoObject, NetworkSharePreference } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { useToastStore } from "../state/toastStore";
 import { ContextMenu, type ContextMenuEntry } from "../components/ContextMenu";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel, WinSelect, WinCheckbox } from "../components/WindowsDialog";
-
-const ACTION_LABELS: Record<NetworkSharePreference["action"], string> = { C: "Erstellen", R: "Ersetzen", U: "Aktualisieren", D: "Löschen" };
 
 function NetworkShareDialog({
   gpo,
@@ -19,6 +18,7 @@ function NetworkShareDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const pushToast = useToastStore((s) => s.push);
   const [action, setAction] = useState<NetworkSharePreference["action"]>(item?.action ?? "U");
   const [name, setName] = useState(item?.name ?? "");
@@ -35,7 +35,7 @@ function NetworkShareDialog({
     mutationFn: (body: unknown) =>
       item ? api.put(`/api/gpo/${gpo.guid}/networkshares/${item.uid}`, body) : api.post(`/api/gpo/${gpo.guid}/networkshares`, body),
     onSuccess: () => {
-      pushToast("success", item ? "Netzwerkfreigabe aktualisiert." : "Netzwerkfreigabe erstellt.");
+      pushToast("success", item ? t("gpo.networkShares.updated") : t("gpo.networkShares.created"));
       onSaved();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -45,7 +45,7 @@ function NetworkShareDialog({
 
   return (
     <WindowsDialog
-      title={item ? "Eigenschaften für Netzwerkfreigabe" : "Neue Eigenschaften für Netzwerkfreigabe"}
+      title={item ? t("gpo.networkShares.editTitle") : t("gpo.networkShares.newTitle")}
       onClose={onClose}
       maxWidthClassName="max-w-lg"
       footer={
@@ -68,64 +68,64 @@ function NetworkShareDialog({
               })
             }
           >
-            OK
+            {t("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Aktion:</WinLabel>
+          <WinLabel>{t("gpo.common.action")}</WinLabel>
           <WinSelect value={action} onChange={(e) => setAction(e.target.value as NetworkSharePreference["action"])}>
-            <option value="C">Erstellen</option>
-            <option value="R">Ersetzen</option>
-            <option value="U">Aktualisieren</option>
-            <option value="D">Löschen</option>
+            <option value="C">{t("gpo.actions.C")}</option>
+            <option value="R">{t("gpo.actions.R")}</option>
+            <option value="U">{t("gpo.actions.U")}</option>
+            <option value="D">{t("gpo.actions.D")}</option>
           </WinSelect>
         </div>
         <div>
-          <WinLabel>Freigabename:</WinLabel>
+          <WinLabel>{t("gpo.networkShares.shareName")}</WinLabel>
           <WinInput value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </div>
         <div>
-          <WinLabel>Pfad:</WinLabel>
+          <WinLabel>{t("gpo.common.path")}</WinLabel>
           <WinInput value={sharePath} onChange={(e) => setSharePath(e.target.value)} placeholder="C:\Freigaben\Produkte" />
         </div>
         <div>
-          <WinLabel>Kommentar (optional):</WinLabel>
+          <WinLabel>{t("gpo.common.comment")} ({t("gpo.common.optional")})</WinLabel>
           <WinInput value={comment} onChange={(e) => setComment(e.target.value)} />
         </div>
         <div>
-          <WinLabel>Zugriffsbasierte Aufzählung (ABE):</WinLabel>
+          <WinLabel>{t("gpo.networkShares.abe")}</WinLabel>
           <WinSelect value={abe} onChange={(e) => setAbe(e.target.value as NetworkSharePreference["abe"])}>
-            <option value="NO_CHANGE">Nicht ändern</option>
-            <option value="ENABLE">Aktivieren</option>
-            <option value="DISABLE">Deaktivieren</option>
+            <option value="NO_CHANGE">{t("gpo.networkShares.noChange")}</option>
+            <option value="ENABLE">{t("gpo.devices.enable")}</option>
+            <option value="DISABLE">{t("gpo.devices.disable")}</option>
           </WinSelect>
         </div>
         <div>
-          <WinLabel>Benutzeranzahl begrenzen:</WinLabel>
+          <WinLabel>{t("gpo.networkShares.limitUsers")}</WinLabel>
           <WinSelect value={limitUsers} onChange={(e) => setLimitUsers(e.target.value as NetworkSharePreference["limitUsers"])}>
-            <option value="NO_CHANGE">Nicht ändern</option>
-            <option value="MAX_ALLOWED">Maximal zulässig</option>
-            <option value="SET_LIMIT">Begrenzt auf</option>
+            <option value="NO_CHANGE">{t("gpo.networkShares.noChange")}</option>
+            <option value="MAX_ALLOWED">{t("gpo.networkShares.maxAllowed")}</option>
+            <option value="SET_LIMIT">{t("gpo.networkShares.setLimit")}</option>
           </WinSelect>
         </div>
         {limitUsers === "SET_LIMIT" && (
           <div>
-            <WinLabel>Anzahl Benutzer:</WinLabel>
+            <WinLabel>{t("gpo.networkShares.userCount")}</WinLabel>
             <WinInput type="number" min={1} value={userLimit} onChange={(e) => setUserLimit(Number(e.target.value) || 0)} />
           </div>
         )}
         <WinCheckbox
-          label="Alle regulären Freigaben (nicht ausgeblendet/speziell)"
+          label={t("gpo.networkShares.allRegular")}
           checked={allRegular}
           onChange={(e) => setAllRegular(e.target.checked)}
         />
-        <WinCheckbox label="Alle ausgeblendeten Freigaben" checked={allHidden} onChange={(e) => setAllHidden(e.target.checked)} />
+        <WinCheckbox label={t("gpo.networkShares.allHidden")} checked={allHidden} onChange={(e) => setAllHidden(e.target.checked)} />
         <WinCheckbox
-          label="Alle administrativen Laufwerksfreigaben (z. B. C$)"
+          label={t("gpo.networkShares.allAdmin")}
           checked={allAdminDrive}
           onChange={(e) => setAllAdminDrive(e.target.checked)}
         />
@@ -136,6 +136,7 @@ function NetworkShareDialog({
 
 /** Mirrors real GPME's Einstellungen > Windows-Einstellungen > Netzwerkfreigaben list view. */
 export function NetworkSharesPanel({ gpo }: { gpo: GpoObject }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
   const [menu, setMenu] = useState<{ x: number; y: number; item?: NetworkSharePreference }>();
@@ -151,7 +152,7 @@ export function NetworkSharesPanel({ gpo }: { gpo: GpoObject }) {
   const deleteMutation = useMutation({
     mutationFn: (uid: string) => api.delete(`/api/gpo/${gpo.guid}/networkshares/${uid}`),
     onSuccess: () => {
-      pushToast("success", "Netzwerkfreigabe gelöscht.");
+      pushToast("success", t("gpo.networkShares.deleted"));
       invalidate();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -166,16 +167,16 @@ export function NetworkSharesPanel({ gpo }: { gpo: GpoObject }) {
   }
 
   const entries: ContextMenuEntry[] | undefined = menu && [
-    { label: "Neu", children: [{ label: "Netzwerkfreigabe...", onClick: () => setEditing({}) }] },
+    { label: t("gpo.common.new"), children: [{ label: t("gpo.networkShares.newItem"), onClick: () => setEditing({}) }] },
     ...(menu.item
       ? ([
           { separator: true },
-          { label: "Eigenschaften...", onClick: () => setEditing({ item: menu.item }) },
+          { label: t("gpo.common.properties"), onClick: () => setEditing({ item: menu.item }) },
           {
-            label: "Löschen",
+            label: t("gpo.common.delete"),
             danger: true,
             onClick: () => {
-              if (confirm(`Netzwerkfreigabe "${menu.item!.name}" wirklich löschen?`)) deleteMutation.mutate(menu.item!.uid);
+              if (confirm(t("gpo.networkShares.confirmDelete", { name: menu.item!.name }))) deleteMutation.mutate(menu.item!.uid);
             },
           },
         ] satisfies ContextMenuEntry[])
@@ -185,23 +186,23 @@ export function NetworkSharesPanel({ gpo }: { gpo: GpoObject }) {
   return (
     <div className="flex h-full flex-col" onContextMenu={(e) => handleContextMenu(e)}>
       <div className="border-b border-slate-200 pb-3 dark:border-slate-700">
-        <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">Netzwerkfreigaben</h3>
-        <p className="text-xs text-slate-500 dark:text-slate-400">Freigaben für den Computer.</p>
+        <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">{t("gpo.networkShares.title")}</h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{t("gpo.networkShares.description")}</p>
       </div>
       <div className="flex-1 overflow-auto">
         {query.isLoading ? (
-          <p className="p-4 text-sm text-slate-400">Lade…</p>
+          <p className="p-4 text-sm text-slate-400">{t("common.loading")}</p>
         ) : items.length === 0 ? (
           <div className="flex h-40 items-center justify-center text-sm text-slate-400">
-            Rechtsklick → Neu, um eine Netzwerkfreigabe hinzuzufügen.
+            {t("gpo.networkShares.emptyHint")}
           </div>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-300 dark:border-slate-600">
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Name</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Pfad</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Aktion</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.name")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.path")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.action")}</th>
               </tr>
             </thead>
             <tbody>
@@ -214,7 +215,7 @@ export function NetworkSharesPanel({ gpo }: { gpo: GpoObject }) {
                 >
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.name}</td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.path}</td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{ACTION_LABELS[item.action]}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{t(`gpo.actions.${item.action}`)}</td>
                 </tr>
               ))}
             </tbody>

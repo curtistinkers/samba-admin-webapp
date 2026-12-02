@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
   CupsPrinterSummary,
@@ -12,12 +13,7 @@ import { api } from "../api/client";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel, WinSelect, WinCheckbox } from "../components/WindowsDialog";
 import { useToastStore } from "../state/toastStore";
 
-const ACTION_OPTIONS = [
-  { value: "C", label: "Erstellen" },
-  { value: "R", label: "Ersetzen" },
-  { value: "U", label: "Aktualisieren" },
-  { value: "D", label: "Löschen" },
-];
+const ACTION_OPTIONS = ["C", "R", "U", "D"] as const;
 
 type Action = "C" | "R" | "U" | "D";
 
@@ -36,12 +32,13 @@ function isIpAddress(host: string): boolean {
 }
 
 function useSavePrinter(gpo: GpoObject, uid: string | undefined, onSaved: () => void) {
+  const { t } = useTranslation();
   const pushToast = useToastStore((s) => s.push);
   return useMutation({
     mutationFn: (body: unknown) =>
       uid ? api.put(`/api/gpo/${gpo.guid}/printers/${uid}`, body) : api.post(`/api/gpo/${gpo.guid}/printers`, body),
     onSuccess: () => {
-      pushToast("success", uid ? "Druckerverbindung aktualisiert." : "Druckerverbindung erstellt.");
+      pushToast("success", uid ? t("gpo.printers.updated") : t("gpo.printers.created"));
       onSaved();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -60,6 +57,7 @@ export function SharedPrinterDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const [action, setAction] = useState<Action>(item?.action ?? "C");
   const [path, setPath] = useState(item?.path ?? "");
   const [isDefault, setIsDefault] = useState(item?.default ?? false);
@@ -91,7 +89,7 @@ export function SharedPrinterDialog({
 
   return (
     <WindowsDialog
-      title={item ? "Eigenschaften für freigegebene Drucker" : "Neue Eigenschaften für freigegebene Drucker"}
+      title={item ? t("gpo.printers.sharedEditTitle") : t("gpo.printers.sharedNewTitle")}
       onClose={onClose}
       footer={
         <>
@@ -112,49 +110,49 @@ export function SharedPrinterDialog({
               })
             }
           >
-            OK
+            {t("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Aktion:</WinLabel>
+          <WinLabel>{t("gpo.common.action")}</WinLabel>
           <WinSelect value={action} onChange={(e) => setAction(e.target.value as Action)}>
-            {ACTION_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
+            {ACTION_OPTIONS.map((actionCode) => (
+              <option key={actionCode} value={actionCode}>
+                {t(`gpo.actions.${actionCode}`)}
               </option>
             ))}
           </WinSelect>
         </div>
         <WinCheckbox
-          label="Alle freigegebenen Druckerverbindungen löschen"
+          label={t("gpo.printers.deleteAllShared")}
           checked={deleteAll}
           disabled={action !== "D"}
           onChange={(e) => setDeleteAll(e.target.checked)}
         />
 
         <fieldset className="rounded-sm border border-slate-300 p-3 dark:border-slate-600">
-          <legend className="px-1 text-xs text-slate-600 dark:text-slate-400">Freigegebener Drucker</legend>
+          <legend className="px-1 text-xs text-slate-600 dark:text-slate-400">{t("gpo.printers.sharedPrinter")}</legend>
           <div className="space-y-2">
             <div>
               <div className="mb-1 flex items-center justify-between">
-                <WinLabel>Freigabepfad:</WinLabel>
+                <WinLabel>{t("gpo.printers.sharePath")}</WinLabel>
                 {suggestedPrinters.length > 0 && (
                   <button
                     type="button"
                     className="text-xs text-indigo-600 hover:underline dark:text-indigo-400"
                     onClick={() => setUseSuggestion((v) => !v)}
                   >
-                    {useSuggestion ? "Manuell eingeben" : "Aus vorhandenen Druckern wählen"}
+                    {useSuggestion ? t("gpo.printers.enterManually") : t("gpo.printers.chooseExisting")}
                   </button>
                 )}
               </div>
               {useSuggestion && suggestedPrinters.length > 0 ? (
                 <WinSelect value={path} onChange={(e) => setPath(e.target.value)}>
-                  <option value="">Bitte wählen...</option>
+                  <option value="">{t("gpo.printers.selectPrompt")}</option>
                   {suggestedPrinters.map((p) => (
                     <option key={p.name} value={`\\\\${hostname}\\${p.name}`}>
                       {p.name} (\\{hostname}\{p.name})
@@ -166,13 +164,13 @@ export function SharedPrinterDialog({
               )}
             </div>
             <WinCheckbox
-              label="Drucker als Standarddrucker festlegen..."
+              label={t("gpo.printers.setDefault")}
               checked={isDefault}
               onChange={(e) => setIsDefault(e.target.checked)}
             />
             <div className="pl-6">
               <WinCheckbox
-                label="...sofern kein lokaler Drucker vorhanden ist"
+                label={t("gpo.printers.ifNoLocal")}
                 checked={skipLocal}
                 disabled={!isDefault}
                 onChange={(e) => setSkipLocal(e.target.checked)}
@@ -182,15 +180,15 @@ export function SharedPrinterDialog({
         </fieldset>
 
         <fieldset className="rounded-sm border border-slate-300 p-3 dark:border-slate-600">
-          <legend className="px-1 text-xs text-slate-600 dark:text-slate-400">Zu lokalem Port zuordnen (optional)</legend>
+          <legend className="px-1 text-xs text-slate-600 dark:text-slate-400">{t("gpo.printers.mapToLocalPort")} ({t("gpo.common.optional")})</legend>
           <div className="space-y-2">
             <div>
-              <WinLabel>Lokaler Port:</WinLabel>
+              <WinLabel>{t("gpo.printers.localPort")}</WinLabel>
               <WinInput value={port} onChange={(e) => setPort(e.target.value)} placeholder="LPT1:" />
             </div>
-            <WinCheckbox label="Verbindung wiederherstellen" checked={persistent} onChange={(e) => setPersistent(e.target.checked)} />
+            <WinCheckbox label={t("gpo.printers.reconnect")} checked={persistent} onChange={(e) => setPersistent(e.target.checked)} />
             <WinCheckbox
-              label="Zuordnung aller lokalen Ports aufheben"
+              label={t("gpo.printers.clearLocalPorts")}
               checked={deleteMaps}
               onChange={(e) => setDeleteMaps(e.target.checked)}
             />
@@ -213,6 +211,7 @@ export function LocalPrinterDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const [action, setAction] = useState<Action>(item?.action ?? "C");
   const [name, setName] = useState(item?.name ?? "");
   const [port, setPort] = useState(item?.port ?? "");
@@ -226,7 +225,7 @@ export function LocalPrinterDialog({
 
   return (
     <WindowsDialog
-      title={item ? "Eigenschaften für lokale Drucker" : "Neue Eigenschaften für lokale Drucker"}
+      title={item ? t("gpo.printers.localEditTitle") : t("gpo.printers.localNewTitle")}
       onClose={onClose}
       footer={
         <>
@@ -246,25 +245,25 @@ export function LocalPrinterDialog({
               })
             }
           >
-            OK
+            {t("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Aktion:</WinLabel>
+          <WinLabel>{t("gpo.common.action")}</WinLabel>
           <WinSelect value={action} onChange={(e) => setAction(e.target.value as Action)}>
-            {ACTION_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
+            {ACTION_OPTIONS.map((actionCode) => (
+              <option key={actionCode} value={actionCode}>
+                {t(`gpo.actions.${actionCode}`)}
               </option>
             ))}
           </WinSelect>
         </div>
         <div>
-          <WinLabel>Name:</WinLabel>
+          <WinLabel>{t("gpo.common.name")}</WinLabel>
           <WinInput value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </div>
         <div>
@@ -272,16 +271,16 @@ export function LocalPrinterDialog({
           <WinInput value={port} onChange={(e) => setPort(e.target.value)} placeholder="LPT1:" />
         </div>
         <div>
-          <WinLabel>Druckerpfad:</WinLabel>
+          <WinLabel>{t("gpo.printers.printerPath")}</WinLabel>
           <WinInput value={driverPath} onChange={(e) => setDriverPath(e.target.value)} />
         </div>
-        <WinCheckbox label="Drucker als Standarddrucker festlegen" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} />
+        <WinCheckbox label={t("gpo.printers.setDefault")} checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} />
         <div>
-          <WinLabel>Standort:</WinLabel>
+          <WinLabel>{t("gpo.printers.location")}</WinLabel>
           <WinInput value={location} onChange={(e) => setLocation(e.target.value)} />
         </div>
         <div>
-          <WinLabel>Kommentar:</WinLabel>
+          <WinLabel>{t("gpo.common.comment")}</WinLabel>
           <WinInput value={comment} onChange={(e) => setComment(e.target.value)} />
         </div>
       </div>
@@ -301,6 +300,7 @@ export function TcpIpPrinterDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const [action, setAction] = useState<Action>(item?.action ?? "C");
   const [deleteAll, setDeleteAll] = useState(item?.deleteAll ?? false);
   const [ipAddress, setIpAddress] = useState(item?.ipAddress ?? "");
@@ -366,7 +366,7 @@ export function TcpIpPrinterDialog({
 
   return (
     <WindowsDialog
-      title={item ? "TCP/IP-Druckereigenschaften" : "Neue TCP/IP-Druckereigenschaften"}
+      title={item ? t("gpo.printers.tcpipEditTitle") : t("gpo.printers.tcpipNewTitle")}
       onClose={onClose}
       footer={
         <>
@@ -389,25 +389,25 @@ export function TcpIpPrinterDialog({
               })
             }
           >
-            OK
+            {t("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Aktion:</WinLabel>
+          <WinLabel>{t("gpo.common.action")}</WinLabel>
           <WinSelect value={action} onChange={(e) => setAction(e.target.value as Action)}>
-            {ACTION_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
+            {ACTION_OPTIONS.map((actionCode) => (
+              <option key={actionCode} value={actionCode}>
+                {t(`gpo.actions.${actionCode}`)}
               </option>
             ))}
           </WinSelect>
         </div>
         <WinCheckbox
-          label="Alle IP-Druckerverbindungen löschen"
+          label={t("gpo.printers.deleteAllTcpIp")}
           checked={deleteAll}
           disabled={action !== "D"}
           onChange={(e) => setDeleteAll(e.target.checked)}
@@ -415,18 +415,18 @@ export function TcpIpPrinterDialog({
         {suggestedPrinters.length > 0 && (
           <div>
             <div className="mb-1 flex items-center justify-between">
-              <WinLabel>Vorschlag:</WinLabel>
+              <WinLabel>{t("gpo.printers.suggestion")}</WinLabel>
               <button
                 type="button"
                 className="text-xs text-indigo-600 hover:underline dark:text-indigo-400"
                 onClick={() => setUseSuggestion((v) => !v)}
               >
-                {useSuggestion ? "Manuell eingeben" : "Aus vorhandenen Druckern wählen"}
+                {useSuggestion ? t("gpo.printers.enterManually") : t("gpo.printers.chooseExisting")}
               </button>
             </div>
             {useSuggestion && (
               <WinSelect defaultValue="" onChange={(e) => e.target.value && selectSuggestedPrinter(e.target.value)}>
-                <option value="">Bitte wählen...</option>
+                <option value="">{t("gpo.printers.selectPrompt")}</option>
                 {suggestedPrinters.map((p) => (
                   <option key={p.name} value={p.name}>
                     {p.name} ({extractHostFromDeviceUri(p.deviceUri)})
@@ -437,37 +437,37 @@ export function TcpIpPrinterDialog({
           </div>
         )}
         <div>
-          <WinLabel>IP-Adresse:</WinLabel>
+          <WinLabel>{t("gpo.printers.ipAddress")}</WinLabel>
           <WinInput value={ipAddress} onChange={(e) => setIpAddress(e.target.value)} placeholder="0.0.0.0" autoFocus />
         </div>
-        <WinCheckbox label="DNS-Name verwenden" checked={useDNS} onChange={(e) => setUseDNS(e.target.checked)} />
+        <WinCheckbox label={t("gpo.networkOptions.useDnsName")} checked={useDNS} onChange={(e) => setUseDNS(e.target.checked)} />
         <div>
-          <WinLabel>Lokaler Name:</WinLabel>
+          <WinLabel>{t("gpo.printers.localName")}</WinLabel>
           <WinInput value={localName} onChange={(e) => setLocalName(e.target.value)} />
         </div>
         <div>
-          <WinLabel>Druckerpfad:</WinLabel>
+          <WinLabel>{t("gpo.printers.printerPath")}</WinLabel>
           <WinInput value={driverPath} onChange={(e) => setDriverPath(e.target.value)} />
         </div>
         <WinCheckbox
-          label="Drucker als Standarddrucker festlegen..."
+          label={t("gpo.printers.setDefault")}
           checked={isDefault}
           onChange={(e) => setIsDefault(e.target.checked)}
         />
         <div className="pl-6">
           <WinCheckbox
-            label="...sofern kein lokaler Drucker vorhanden ist"
+            label={t("gpo.printers.ifNoLocal")}
             checked={skipLocal}
             disabled={!isDefault}
             onChange={(e) => setSkipLocal(e.target.checked)}
           />
         </div>
         <div>
-          <WinLabel>Standort:</WinLabel>
+          <WinLabel>{t("gpo.printers.location")}</WinLabel>
           <WinInput value={location} onChange={(e) => setLocation(e.target.value)} />
         </div>
         <div>
-          <WinLabel>Kommentar:</WinLabel>
+          <WinLabel>{t("gpo.common.comment")}</WinLabel>
           <WinInput value={comment} onChange={(e) => setComment(e.target.value)} />
         </div>
       </div>

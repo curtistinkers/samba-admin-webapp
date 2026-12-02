@@ -1,15 +1,11 @@
 import { useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GpoObject, InternetSettingsPreference, InternetSettingsRegEntry } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { useToastStore } from "../state/toastStore";
 import { ContextMenu, type ContextMenuEntry } from "../components/ContextMenu";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel, WinSelect, WinCheckbox } from "../components/WindowsDialog";
-
-const KIND_LABELS: Record<InternetSettingsPreference["kind"], string> = {
-  legacy: "Internet Explorer 5 und 6",
-  modern: "Internet Explorer 7",
-};
 
 const REG_TYPE_OPTIONS: InternetSettingsRegEntry["valueType"][] = ["REG_SZ", "REG_EXPAND_SZ", "REG_BINARY", "REG_DWORD", "REG_MULTI_SZ", "REG_QWORD"];
 const HIVE_OPTIONS: InternetSettingsRegEntry["hive"][] = [
@@ -37,6 +33,7 @@ function InternetSettingsDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const pushToast = useToastStore((s) => s.push);
   const [kind, setKind] = useState<InternetSettingsPreference["kind"]>(item?.kind ?? "modern");
   const [bypassErrors, setBypassErrors] = useState(item?.bypassErrors ?? false);
@@ -48,7 +45,7 @@ function InternetSettingsDialog({
         ? api.put(`/api/gpo/${gpo.guid}/internetsettings/${scope}/${item.uid}`, body)
         : api.post(`/api/gpo/${gpo.guid}/internetsettings/${scope}`, body),
     onSuccess: () => {
-      pushToast("success", item ? "Interneteinstellungen aktualisiert." : "Interneteinstellungen erstellt.");
+      pushToast("success", item ? t("gpo.internetSettings.updated") : t("gpo.internetSettings.created"));
       onSaved();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -64,39 +61,39 @@ function InternetSettingsDialog({
 
   return (
     <WindowsDialog
-      title={item ? "Eigenschaften für Interneteinstellungen" : "Neue Eigenschaften für Interneteinstellungen"}
+      title={item ? t("gpo.internetSettings.editTitle") : t("gpo.internetSettings.newTitle")}
       onClose={onClose}
       maxWidthClassName="max-w-3xl"
       footer={
         <>
           <WindowsButton variant="primary" disabled={saveMutation.isPending} onClick={() => saveMutation.mutate({ kind, bypassErrors, entries })}>
-            OK
+            {t("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Version:</WinLabel>
+          <WinLabel>{t("gpo.internetSettings.version")}</WinLabel>
           <WinSelect value={kind} onChange={(e) => setKind(e.target.value as InternetSettingsPreference["kind"])}>
-            <option value="modern">{KIND_LABELS.modern}</option>
-            <option value="legacy">{KIND_LABELS.legacy}</option>
+            <option value="modern">{t("gpo.internetSettings.kinds.modern")}</option>
+            <option value="legacy">{t("gpo.internetSettings.kinds.legacy")}</option>
           </WinSelect>
         </div>
-        <WinCheckbox label="Fehler umgehen (bypassErrors)" checked={bypassErrors} onChange={(e) => setBypassErrors(e.target.checked)} />
+        <WinCheckbox label={t("gpo.internetSettings.bypassErrors")} checked={bypassErrors} onChange={(e) => setBypassErrors(e.target.checked)} />
         <div>
           <div className="mb-1 flex items-center justify-between">
-            <WinLabel>Registrierungseinträge:</WinLabel>
+            <WinLabel>{t("gpo.internetSettings.registryEntries")}</WinLabel>
             <button type="button" className="text-xs text-[#1c6bb4] hover:underline" onClick={() => setEntries((prev) => [...prev, emptyEntry()])}>
-              + Hinzufügen
+              + {t("gpo.common.add")}
             </button>
           </div>
           <div className="space-y-2">
             {entries.map((e, idx) => (
               <div key={idx} className="space-y-1 rounded-sm border border-slate-300 p-2 dark:border-slate-700">
                 <div className="grid grid-cols-2 gap-2">
-                  <WinInput placeholder="ID" value={e.id} onChange={(ev) => updateEntry(idx, { id: ev.target.value })} />
+                  <WinInput placeholder={t("gpo.internetSettings.id")} value={e.id} onChange={(ev) => updateEntry(idx, { id: ev.target.value })} />
                   <WinSelect value={e.hive} onChange={(ev) => updateEntry(idx, { hive: ev.target.value as InternetSettingsRegEntry["hive"] })}>
                     {HIVE_OPTIONS.map((h) => (
                       <option key={h} value={h}>
@@ -105,9 +102,9 @@ function InternetSettingsDialog({
                     ))}
                   </WinSelect>
                 </div>
-                <WinInput placeholder="Schlüssel" value={e.key} onChange={(ev) => updateEntry(idx, { key: ev.target.value })} />
+                <WinInput placeholder={t("gpo.internetSettings.key")} value={e.key} onChange={(ev) => updateEntry(idx, { key: ev.target.value })} />
                 <div className="grid grid-cols-2 gap-2">
-                  <WinInput placeholder="Wertname" value={e.name} onChange={(ev) => updateEntry(idx, { name: ev.target.value })} />
+                  <WinInput placeholder={t("gpo.internetSettings.valueName")} value={e.name} onChange={(ev) => updateEntry(idx, { name: ev.target.value })} />
                   <WinSelect
                     value={e.valueType}
                     onChange={(ev) => updateEntry(idx, { valueType: ev.target.value as InternetSettingsRegEntry["valueType"] })}
@@ -120,10 +117,10 @@ function InternetSettingsDialog({
                   </WinSelect>
                 </div>
                 <div className="flex items-center gap-2">
-                  <WinInput placeholder="Wert" value={e.value} onChange={(ev) => updateEntry(idx, { value: ev.target.value })} />
-                  <WinCheckbox label="Deaktiviert" checked={e.disabled} onChange={(ev) => updateEntry(idx, { disabled: ev.target.checked })} />
+                  <WinInput placeholder={t("gpo.common.value")} value={e.value} onChange={(ev) => updateEntry(idx, { value: ev.target.value })} />
+                  <WinCheckbox label={t("gpo.internetSettings.disabled")} checked={e.disabled} onChange={(ev) => updateEntry(idx, { disabled: ev.target.checked })} />
                   <button type="button" className="shrink-0 text-xs text-red-600 hover:underline" onClick={() => removeEntry(idx)}>
-                    Entfernen
+                    {t("gpo.common.remove")}
                   </button>
                 </div>
               </div>
@@ -137,6 +134,7 @@ function InternetSettingsDialog({
 
 /** Mirrors real GPME's Einstellungen > Systemsteuerungseinstellungen > Interneteinstellungen list view. */
 export function InternetSettingsPanel({ gpo, scope }: { gpo: GpoObject; scope: "machine" | "user" }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
   const [menu, setMenu] = useState<{ x: number; y: number; item?: InternetSettingsPreference }>();
@@ -152,7 +150,7 @@ export function InternetSettingsPanel({ gpo, scope }: { gpo: GpoObject; scope: "
   const deleteMutation = useMutation({
     mutationFn: (uid: string) => api.delete(`/api/gpo/${gpo.guid}/internetsettings/${scope}/${uid}`),
     onSuccess: () => {
-      pushToast("success", "Interneteinstellungen gelöscht.");
+      pushToast("success", t("gpo.internetSettings.deleted"));
       invalidate();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -168,21 +166,21 @@ export function InternetSettingsPanel({ gpo, scope }: { gpo: GpoObject; scope: "
 
   const entries: ContextMenuEntry[] | undefined = menu && [
     {
-      label: "Neu",
+      label: t("gpo.common.new"),
       children: [
-        { label: `${KIND_LABELS.modern}...`, onClick: () => setEditing({ kind: "modern" }) },
-        { label: `${KIND_LABELS.legacy}...`, onClick: () => setEditing({ kind: "legacy" }) },
+        { label: `${t("gpo.internetSettings.kinds.modern")}...`, onClick: () => setEditing({ kind: "modern" }) },
+        { label: `${t("gpo.internetSettings.kinds.legacy")}...`, onClick: () => setEditing({ kind: "legacy" }) },
       ],
     },
     ...(menu.item
       ? ([
           { separator: true },
-          { label: "Eigenschaften...", onClick: () => setEditing({ kind: menu.item!.kind, item: menu.item }) },
+          { label: t("gpo.common.properties"), onClick: () => setEditing({ kind: menu.item!.kind, item: menu.item }) },
           {
-            label: "Löschen",
+            label: t("gpo.common.delete"),
             danger: true,
             onClick: () => {
-              if (confirm(`"${KIND_LABELS[menu.item!.kind]}" wirklich löschen?`)) deleteMutation.mutate(menu.item!.uid);
+              if (confirm(t("gpo.internetSettings.confirmDelete", { kind: t(`gpo.internetSettings.kinds.${menu.item!.kind}`) }))) deleteMutation.mutate(menu.item!.uid);
             },
           },
         ] satisfies ContextMenuEntry[])
@@ -192,24 +190,24 @@ export function InternetSettingsPanel({ gpo, scope }: { gpo: GpoObject; scope: "
   return (
     <div className="flex h-full flex-col" onContextMenu={(e) => handleContextMenu(e)}>
       <div className="border-b border-slate-200 pb-3 dark:border-slate-700">
-        <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">Interneteinstellungen</h3>
+        <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">{t("gpo.internetSettings.title")}</h3>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Interneteinstellungen für {scope === "machine" ? "Computer" : "Benutzer"}.
+          {t("gpo.internetSettings.description", { scope: t(`gpo.common.scope.${scope}`) })}
         </p>
       </div>
       <div className="flex-1 overflow-auto">
         {query.isLoading ? (
-          <p className="p-4 text-sm text-slate-400">Lade…</p>
+          <p className="p-4 text-sm text-slate-400">{t("common.loading")}</p>
         ) : items.length === 0 ? (
           <div className="flex h-40 items-center justify-center text-sm text-slate-400">
-            Rechtsklick → Neu, um Interneteinstellungen hinzuzufügen.
+            {t("gpo.internetSettings.emptyHint")}
           </div>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-300 dark:border-slate-600">
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Version</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Einträge</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.internetSettings.version")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.internetSettings.entries")}</th>
               </tr>
             </thead>
             <tbody>
@@ -220,7 +218,7 @@ export function InternetSettingsPanel({ gpo, scope }: { gpo: GpoObject; scope: "
                   onDoubleClick={() => setEditing({ kind: item.kind, item })}
                   onContextMenu={(e) => handleContextMenu(e, item)}
                 >
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{KIND_LABELS[item.kind]}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{t(`gpo.internetSettings.kinds.${item.kind}`)}</td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.entries.length}</td>
                 </tr>
               ))}

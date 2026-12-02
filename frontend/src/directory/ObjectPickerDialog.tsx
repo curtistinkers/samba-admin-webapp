@@ -1,17 +1,18 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { DirectoryObjectSummary, DirectoryObjectType, SetupSummary } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel } from "../components/WindowsDialog";
 import { dnToPath } from "./dnPath";
 
-const TYPE_OBJECT_LABEL: Record<DirectoryObjectType, string> = {
-  domain: "Domäne",
-  ou: "Organisationseinheiten",
-  container: "Container",
-  user: "Benutzer",
-  group: "Gruppen oder Integrierte Sicherheitsprinzipale",
-  computer: "Computer",
+const TYPE_OBJECT_KEYS: Record<DirectoryObjectType, string> = {
+  domain: "directory.type.domain",
+  ou: "directory.type.ou",
+  container: "directory.type.container",
+  user: "directory.type.user",
+  group: "directory.type.groupsAndPrincipals",
+  computer: "directory.type.computer",
 };
 
 /** Mirrors ADUC's "Objekte auswählen" search/browse dialog (e.g. "Gruppen auswählen" from the "Mitglied von" tab). */
@@ -28,6 +29,7 @@ export function ObjectPickerDialog({
   onSelect: (objects: DirectoryObjectSummary[]) => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Map<string, DirectoryObjectSummary>>(new Map());
   const summaryQuery = useQuery({ queryKey: ["setup-summary"], queryFn: () => api.get<SetupSummary>("/api/setup/summary") });
@@ -65,22 +67,22 @@ export function ObjectPickerDialog({
           <WindowsButton variant="primary" disabled={selected.size === 0} onClick={() => onSelect([...selected.values()])}>
             OK
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Objekttyp:</WinLabel>
-          <WinInput value={TYPE_OBJECT_LABEL[type]} disabled />
+          <WinLabel>{t("directory.objectType")}</WinLabel>
+          <WinInput value={t(TYPE_OBJECT_KEYS[type])} disabled />
         </div>
         <div>
-          <WinLabel>Suchpfad:</WinLabel>
+          <WinLabel>{t("directory.searchPath")}</WinLabel>
           <WinInput value={summaryQuery.data?.realm ?? ""} disabled />
         </div>
         <div className="flex items-end gap-2">
           <div className="flex-1">
-            <WinLabel>Name:</WinLabel>
+            <WinLabel>{t("directory.name")}</WinLabel>
             <WinInput
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -89,20 +91,20 @@ export function ObjectPickerDialog({
             />
           </div>
           <WindowsButton type="button" onClick={() => searchQuery.refetch()}>
-            Jetzt suchen
+            {t("directory.searchNow")}
           </WindowsButton>
         </div>
 
         <div>
-          <p className="mb-1 text-sm text-slate-600 dark:text-slate-400">Suchergebnisse:</p>
+          <p className="mb-1 text-sm text-slate-600 dark:text-slate-400">{t("directory.searchResults")}</p>
           <div className="max-h-64 overflow-y-auto rounded-sm border border-slate-300 dark:border-slate-600">
             <table className="min-w-full text-sm">
               <thead className="sticky top-0 bg-slate-100 text-left text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                 <tr>
                   <th className="w-8 px-2 py-1" />
-                  <th className="px-2 py-1">Name</th>
-                  <th className="px-2 py-1">Beschreibung</th>
-                  <th className="px-2 py-1">Ordner</th>
+                  <th className="px-2 py-1">{t("directory.name")}</th>
+                  <th className="px-2 py-1">{t("directory.description")}</th>
+                  <th className="px-2 py-1">{t("directory.folder")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -125,14 +127,14 @@ export function ObjectPickerDialog({
                 {searchQuery.isFetched && (searchQuery.data ?? []).length === 0 && (
                   <tr>
                     <td colSpan={4} className="px-2 py-4 text-center text-slate-400">
-                      Keine Ergebnisse.
+                      {t("directory.noResults")}
                     </td>
                   </tr>
                 )}
                 {!searchQuery.isFetched && (
                   <tr>
                     <td colSpan={4} className="px-2 py-4 text-center text-slate-400">
-                      "Jetzt suchen" klicken, um Ergebnisse anzuzeigen.
+                      {t("directory.clickSearchToShowResults")}
                     </td>
                   </tr>
                 )}

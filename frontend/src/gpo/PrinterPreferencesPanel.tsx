@@ -1,17 +1,11 @@
 import { useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GpoObject, PrinterPreference } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { useToastStore } from "../state/toastStore";
 import { ContextMenu, type ContextMenuEntry } from "../components/ContextMenu";
 import { SharedPrinterDialog, LocalPrinterDialog, TcpIpPrinterDialog } from "./PrinterConnectionDialogs";
-
-const ACTION_LABELS: Record<PrinterPreference["action"], string> = {
-  C: "Erstellen",
-  R: "Ersetzen",
-  U: "Aktualisieren",
-  D: "Löschen",
-};
 
 function displayName(item: PrinterPreference): string {
   if (item.connectionType === "shared") return item.path;
@@ -29,6 +23,7 @@ type EditingState = { connectionType: PrinterPreference["connectionType"]; item?
 
 /** Mirrors real GPME's Benutzerkonfiguration > Einstellungen > Systemsteuerungseinstellungen > Drucker list view. */
 export function PrinterPreferencesPanel({ gpo }: { gpo: GpoObject }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
   const [menu, setMenu] = useState<{ x: number; y: number; item?: PrinterPreference }>();
@@ -44,7 +39,7 @@ export function PrinterPreferencesPanel({ gpo }: { gpo: GpoObject }) {
   const deleteMutation = useMutation({
     mutationFn: (uid: string) => api.delete(`/api/gpo/${gpo.guid}/printers/${uid}`),
     onSuccess: () => {
-      pushToast("success", "Druckerverbindung gelöscht.");
+      pushToast("success", t("gpo.printers.deleted"));
       invalidate();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -60,22 +55,22 @@ export function PrinterPreferencesPanel({ gpo }: { gpo: GpoObject }) {
 
   const entries: ContextMenuEntry[] | undefined = menu && [
     {
-      label: "Neu",
+      label: t("gpo.common.new"),
       children: [
-        { label: "Freigegebener Drucker...", onClick: () => setEditing({ connectionType: "shared" }) },
-        { label: "Lokaler Drucker...", onClick: () => setEditing({ connectionType: "local" }) },
-        { label: "TCP/IP-Drucker...", onClick: () => setEditing({ connectionType: "tcpip" }) },
+        { label: t("gpo.printers.shared"), onClick: () => setEditing({ connectionType: "shared" }) },
+        { label: t("gpo.printers.local"), onClick: () => setEditing({ connectionType: "local" }) },
+        { label: t("gpo.printers.tcpip"), onClick: () => setEditing({ connectionType: "tcpip" }) },
       ],
     },
     ...(menu.item
       ? ([
           { separator: true },
-          { label: "Eigenschaften...", onClick: () => setEditing({ connectionType: menu.item!.connectionType, item: menu.item }) },
+          { label: t("gpo.common.properties"), onClick: () => setEditing({ connectionType: menu.item!.connectionType, item: menu.item }) },
           {
-            label: "Löschen",
+            label: t("gpo.common.delete"),
             danger: true,
             onClick: () => {
-              if (confirm(`Druckerverbindung "${displayName(menu.item!)}" wirklich löschen?`)) {
+              if (confirm(t("gpo.printers.confirmDelete", { name: displayName(menu.item!) }))) {
                 deleteMutation.mutate(menu.item!.uid);
               }
             },
@@ -94,29 +89,27 @@ export function PrinterPreferencesPanel({ gpo }: { gpo: GpoObject }) {
           <circle cx="11" cy="7.5" r="0.8" fill="#4CAF50" />
         </svg>
         <div>
-          <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">Drucker</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Druckerverbindungen, die für Benutzer bereitgestellt werden.
-          </p>
+          <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">{t("gpo.printers.title")}</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t("gpo.printers.description")}</p>
         </div>
       </div>
 
       <div className="flex-1 overflow-auto">
         {query.isLoading ? (
-          <p className="p-4 text-sm text-slate-400">Lade…</p>
+          <p className="p-4 text-sm text-slate-400">{t("common.loading")}</p>
         ) : items.length === 0 ? (
           <div className="flex h-40 items-center justify-center text-sm text-slate-400">
-            Rechtsklick → Neu, um eine Druckerverbindung hinzuzufügen.
+            {t("gpo.printers.emptyHint")}
           </div>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-300 dark:border-slate-600">
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Name</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Reihenfolge</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Aktion</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Pfad</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Standard</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.name")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.printers.order")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.action")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.path")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.printers.default")}</th>
               </tr>
             </thead>
             <tbody>
@@ -129,9 +122,9 @@ export function PrinterPreferencesPanel({ gpo }: { gpo: GpoObject }) {
                 >
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{displayName(item)}</td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.order + 1}</td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{ACTION_LABELS[item.action]}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{t(`gpo.actions.${item.action}`)}</td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{displayPath(item)}</td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.default ? "Ja" : "Nein"}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.default ? t("common.yes") : t("common.no")}</td>
                 </tr>
               ))}
             </tbody>

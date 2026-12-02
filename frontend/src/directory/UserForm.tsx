@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { CreateUserRequest, SetupSummary } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { useToastStore } from "../state/toastStore";
@@ -10,6 +11,7 @@ type Step = 1 | 2 | 3;
 
 /** Mirrors the classic ADUC "New Object - User" wizard: name/logon, then password/options, then a summary. */
 export function NewUserWizard({ parentOuDn, onDone }: { parentOuDn: string; onDone: () => void }) {
+  const { t } = useTranslation();
   const [step, setStep] = useState<Step>(1);
 
   const [givenName, setGivenName] = useState("");
@@ -44,7 +46,7 @@ export function NewUserWizard({ parentOuDn, onDone }: { parentOuDn: string; onDo
   const createMutation = useMutation({
     mutationFn: (req: CreateUserRequest) => api.post("/api/directory/users", req),
     onSuccess: () => {
-      pushToast("success", "Benutzer erstellt.");
+      pushToast("success", t("directory.userCreated"));
       queryClient.invalidateQueries({ queryKey: ["objects", parentOuDn] });
       onDone();
     },
@@ -72,14 +74,14 @@ export function NewUserWizard({ parentOuDn, onDone }: { parentOuDn: string; onDo
 
   return (
     <WindowsDialog
-      title="Neues Objekt - Benutzer"
+      title={t("directory.newUserTitle")}
       icon={<span className="text-2xl">👤</span>}
       createIn={dnToPath(parentOuDn)}
       onClose={onDone}
       footer={
         <>
           <WindowsButton disabled={step === 1} onClick={() => setStep((s) => (s - 1) as Step)}>
-            {"< Zurück"}
+            {t("directory.back")}
           </WindowsButton>
           {step < 3 ? (
             <WindowsButton
@@ -87,14 +89,14 @@ export function NewUserWizard({ parentOuDn, onDone }: { parentOuDn: string; onDo
               disabled={(step === 1 && !step1Valid) || (step === 2 && !step2Valid)}
               onClick={() => setStep((s) => (s + 1) as Step)}
             >
-              {"Weiter >"}
+              {t("directory.next")}
             </WindowsButton>
           ) : (
             <WindowsButton variant="primary" onClick={submit} disabled={createMutation.isPending}>
-              Fertig stellen
+              {t("directory.finish")}
             </WindowsButton>
           )}
-          <WindowsButton onClick={onDone}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onDone}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
@@ -102,20 +104,20 @@ export function NewUserWizard({ parentOuDn, onDone }: { parentOuDn: string; onDo
         <div className="space-y-3">
           <div className="flex gap-3">
             <div className="flex-1">
-              <WinLabel>Vorname:</WinLabel>
+              <WinLabel>{t("directory.firstName")}</WinLabel>
               <WinInput value={givenName} onChange={(e) => setGivenName(e.target.value)} autoFocus />
             </div>
             <div className="w-20">
-              <WinLabel>Initialen:</WinLabel>
+              <WinLabel>{t("directory.initials")}</WinLabel>
               <WinInput value={initials} onChange={(e) => setInitials(e.target.value)} maxLength={6} />
             </div>
           </div>
           <div>
-            <WinLabel>Nachname:</WinLabel>
+            <WinLabel>{t("directory.lastName")}</WinLabel>
             <WinInput value={sn} onChange={(e) => setSn(e.target.value)} />
           </div>
           <div>
-            <WinLabel>Vollständiger Name:</WinLabel>
+            <WinLabel>{t("directory.fullName")}</WinLabel>
             <WinInput
               value={fullName}
               onChange={(e) => {
@@ -125,7 +127,7 @@ export function NewUserWizard({ parentOuDn, onDone }: { parentOuDn: string; onDo
             />
           </div>
           <div>
-            <WinLabel>Benutzeranmeldename:</WinLabel>
+            <WinLabel>{t("directory.userLogonName")}</WinLabel>
             <div className="flex gap-2">
               <WinInput value={logonName} onChange={(e) => setLogonName(e.target.value)} className="flex-1" />
               <div className="flex items-center rounded-sm border border-slate-400 bg-slate-100 px-2 text-sm text-slate-600 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300">
@@ -134,7 +136,7 @@ export function NewUserWizard({ parentOuDn, onDone }: { parentOuDn: string; onDo
             </div>
           </div>
           <div>
-            <WinLabel>Benutzeranmeldename (Prä-Windows 2000):</WinLabel>
+            <WinLabel>{t("directory.preWindows2000LogonName")}</WinLabel>
             <div className="flex gap-2">
               <div className="flex items-center rounded-sm border border-slate-400 bg-slate-100 px-2 text-sm text-slate-600 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300">
                 {netbios || "…"}\
@@ -155,19 +157,19 @@ export function NewUserWizard({ parentOuDn, onDone }: { parentOuDn: string; onDo
       {step === 2 && (
         <div className="space-y-3">
           <div>
-            <WinLabel>Passwort:</WinLabel>
+            <WinLabel>{t("directory.password")}</WinLabel>
             <WinInput type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
           </div>
           <div>
-            <WinLabel>Passwort bestätigen:</WinLabel>
+            <WinLabel>{t("directory.confirmPassword")}</WinLabel>
             <WinInput type="password" value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} />
           </div>
           {password && passwordConfirm && password !== passwordConfirm && (
-            <p className="text-xs text-red-600 dark:text-red-400">Die Passwörter stimmen nicht überein.</p>
+            <p className="text-xs text-red-600 dark:text-red-400">{t("directory.passwordsDoNotMatch")}</p>
           )}
           <div className="space-y-2 pt-2">
             <WinCheckbox
-              label="Benutzer muss Kennwort bei der nächsten Anmeldung ändern"
+              label={t("directory.userMustChangePassword")}
               checked={mustChangePassword}
               onChange={(e) => {
                 setMustChangePassword(e.target.checked);
@@ -175,14 +177,14 @@ export function NewUserWizard({ parentOuDn, onDone }: { parentOuDn: string; onDo
               }}
             />
             <WinCheckbox
-              label="Kennwort läuft nie ab"
+              label={t("directory.passwordNeverExpires")}
               checked={neverExpires}
               onChange={(e) => {
                 setNeverExpires(e.target.checked);
                 if (e.target.checked) setMustChangePassword(false);
               }}
             />
-            <WinCheckbox label="Konto ist deaktiviert" checked={disabled} onChange={(e) => setDisabled(e.target.checked)} />
+            <WinCheckbox label={t("directory.accountDisabled")} checked={disabled} onChange={(e) => setDisabled(e.target.checked)} />
           </div>
         </div>
       )}
@@ -190,24 +192,24 @@ export function NewUserWizard({ parentOuDn, onDone }: { parentOuDn: string; onDo
       {step === 3 && (
         <div className="space-y-2 text-sm">
           <p className="mb-3 text-slate-600 dark:text-slate-400">
-            Es wird folgender Benutzer erstellt. Klicken Sie auf "Fertig stellen", um fortzufahren.
+            {t("directory.userSummary")}
           </p>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-            <dt className="text-slate-500">Vollständiger Name:</dt>
+            <dt className="text-slate-500">{t("directory.fullName")}</dt>
             <dd className="text-slate-900 dark:text-slate-100">{fullName}</dd>
-            <dt className="text-slate-500">Benutzeranmeldename:</dt>
+            <dt className="text-slate-500">{t("directory.userLogonName")}</dt>
             <dd className="text-slate-900 dark:text-slate-100">
               {logonName}@{realm}
             </dd>
-            <dt className="text-slate-500">Kontooptionen:</dt>
+            <dt className="text-slate-500">{t("directory.accountOptions")}</dt>
             <dd className="text-slate-900 dark:text-slate-100">
               {[
-                mustChangePassword && "Kennwortänderung bei nächster Anmeldung erforderlich",
-                neverExpires && "Kennwort läuft nie ab",
-                disabled && "Konto deaktiviert",
+                mustChangePassword && t("directory.passwordChangeRequired"),
+                neverExpires && t("directory.passwordNeverExpires"),
+                disabled && t("directory.accountDisabled"),
               ]
                 .filter(Boolean)
-                .join(", ") || "Keine"}
+                .join(", ") || t("directory.none")}
             </dd>
           </dl>
         </div>
@@ -218,6 +220,7 @@ export function NewUserWizard({ parentOuDn, onDone }: { parentOuDn: string; onDo
 
 /** Mirrors ADUC's "Kennwort zurücksetzen..." context-menu dialog. */
 export function ResetPasswordDialog({ userDn, userName, onClose }: { userDn: string; userName: string; onClose: () => void }) {
+  const { t } = useTranslation();
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
   const pushToast = useToastStore((s) => s.push);
@@ -225,7 +228,7 @@ export function ResetPasswordDialog({ userDn, userName, onClose }: { userDn: str
   const resetPassword = useMutation({
     mutationFn: () => api.post(`/api/directory/users/${encodeURIComponent(userDn)}/reset-password`, { newPassword: password }),
     onSuccess: () => {
-      pushToast("success", "Passwort zurückgesetzt.");
+      pushToast("success", t("directory.passwordReset"));
       onClose();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -235,28 +238,28 @@ export function ResetPasswordDialog({ userDn, userName, onClose }: { userDn: str
 
   return (
     <WindowsDialog
-      title={`Kennwort zurücksetzen für ${userName}`}
+      title={t("directory.resetPasswordFor", { name: userName })}
       onClose={onClose}
       footer={
         <>
           <WindowsButton variant="primary" disabled={!valid || resetPassword.isPending} onClick={() => resetPassword.mutate()}>
             OK
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Neues Passwort:</WinLabel>
+          <WinLabel>{t("directory.newPassword")}</WinLabel>
           <WinInput type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
         </div>
         <div>
-          <WinLabel>Passwort bestätigen:</WinLabel>
+          <WinLabel>{t("directory.confirmPassword")}</WinLabel>
           <WinInput type="password" value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} />
         </div>
         {password && passwordConfirm && password !== passwordConfirm && (
-          <p className="text-xs text-red-600 dark:text-red-400">Die Passwörter stimmen nicht überein.</p>
+          <p className="text-xs text-red-600 dark:text-red-400">{t("directory.passwordsDoNotMatch")}</p>
         )}
       </div>
     </WindowsDialog>

@@ -1,5 +1,6 @@
 import { useState, type MouseEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { TreeNode } from "@samba-admin/shared";
 import { api, encodeDn } from "../api/client";
 import { useDirectoryStore } from "../state/directoryStore";
@@ -67,6 +68,7 @@ export function OuTree({
   onNewObject: (parentDn: string, type: "user" | "group" | "ou") => void;
   onSearch: (baseDn: string) => void;
 }) {
+  const { t } = useTranslation();
   const showAdvanced = useDirectoryStore((s) => s.showAdvanced);
   const toggleShowAdvanced = useDirectoryStore((s) => s.toggleShowAdvanced);
   const rootQuery = useQuery({
@@ -88,7 +90,7 @@ export function OuTree({
   const deleteOuMutation = useMutation({
     mutationFn: (dn: string) => api.delete(`/api/directory/ous/${encodeDn(dn)}`),
     onSuccess: () => {
-      pushToast("success", "Organisationseinheit gelöscht.");
+      pushToast("success", t("directory.ouDeleted"));
       invalidateAll();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -100,33 +102,33 @@ export function OuTree({
     setMenu({ node, x: e.clientX, y: e.clientY });
   }
 
-  if (rootQuery.isLoading) return <p className="p-2 text-sm text-slate-400">Lade…</p>;
+  if (rootQuery.isLoading) return <p className="p-2 text-sm text-slate-400">{t("common.loading")}</p>;
   if (rootQuery.isError) return <p className="p-2 text-sm text-red-500">{(rootQuery.error as Error).message}</p>;
   if (!rootQuery.data) return null;
 
   const entries: ContextMenuEntry[] | undefined = menu && [
-    { label: "Suchen…", onClick: () => onSearch(menu.node.dn) },
+    { label: t("directory.search"), onClick: () => onSearch(menu.node.dn) },
     {
-      label: "Neu",
+      label: t("directory.new"),
       children: [
-        { label: "Benutzer…", onClick: () => onNewObject(menu.node.dn, "user") },
-        { label: "Gruppe…", onClick: () => onNewObject(menu.node.dn, "group") },
-        { label: "Organisationseinheit…", onClick: () => onNewObject(menu.node.dn, "ou") },
+        { label: t("directory.newUser"), onClick: () => onNewObject(menu.node.dn, "user") },
+        { label: t("directory.newGroup"), onClick: () => onNewObject(menu.node.dn, "group") },
+        { label: t("directory.newOu"), onClick: () => onNewObject(menu.node.dn, "ou") },
       ],
     },
     ...(menu.node.type === "domain"
-      ? ([{ label: "Kennwortrichtlinien…", onClick: () => setShowPasswordPolicies(true) }] satisfies ContextMenuEntry[])
+      ? ([{ label: t("directory.passwordPolicies"), onClick: () => setShowPasswordPolicies(true) }] satisfies ContextMenuEntry[])
       : []),
     { separator: true },
-    { label: "Aktualisieren", onClick: () => invalidateAll() },
+    { label: t("directory.refresh"), onClick: () => invalidateAll() },
     ...(menu.node.type === "ou"
       ? ([
           { separator: true },
           {
-            label: "Löschen",
+            label: t("directory.delete"),
             danger: true,
             onClick: () => {
-              if (confirm(`"${menu.node.name}" wirklich löschen?`)) deleteOuMutation.mutate(menu.node.dn);
+              if (confirm(t("directory.confirmDeleteObject", { name: menu.node.name }))) deleteOuMutation.mutate(menu.node.dn);
             },
           },
         ] satisfies ContextMenuEntry[])
@@ -143,7 +145,7 @@ export function OuTree({
     >
       <label className="mb-1 flex items-center gap-2 px-2 text-xs text-slate-500 dark:text-slate-400">
         <input type="checkbox" checked={showAdvanced} onChange={toggleShowAdvanced} className="h-3.5 w-3.5" />
-        Erweiterte Features
+        {t("directory.advancedFeatures")}
       </label>
       <TreeNodeItem node={rootQuery.data} depth={0} onContextMenu={handleContextMenu} />
       {menu && entries && <ContextMenu x={menu.x} y={menu.y} entries={entries} onClose={() => setMenu(undefined)} />}

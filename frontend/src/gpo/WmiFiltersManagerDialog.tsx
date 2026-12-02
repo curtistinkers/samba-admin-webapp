@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { WmiFilterRef } from "@samba-admin/shared";
 import { api, encodeDn } from "../api/client";
@@ -7,6 +8,7 @@ import { useToastStore } from "../state/toastStore";
 
 /** Mirrors real GPMC's "WMI-Filter" management node — list, create, and delete filters (separate from assigning one to a GPO). */
 export function WmiFiltersManagerDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
   const [showNew, setShowNew] = useState(false);
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
@@ -16,7 +18,7 @@ export function WmiFiltersManagerDialog({ onClose }: { onClose: () => void }) {
   const deleteMutation = useMutation({
     mutationFn: (dn: string) => api.delete(`/api/directory/wmi-filters/${encodeDn(dn)}`),
     onSuccess: () => {
-      pushToast("success", "WMI-Filter gelöscht.");
+      pushToast("success", t("gpo.wmiFilters.deleted"));
       queryClient.invalidateQueries({ queryKey: ["wmi-filters"] });
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -26,16 +28,16 @@ export function WmiFiltersManagerDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <WindowsDialog
-      title="WMI-Filter"
+      title={t("gpo.wmiFilters.title")}
       onClose={onClose}
       maxWidthClassName="max-w-2xl"
       footer={
         <>
           <WindowsButton type="button" onClick={() => setShowNew(true)}>
-            Neu...
+            {t("gpo.wmiFilters.new")}
           </WindowsButton>
           <WindowsButton type="button" onClick={onClose}>
-            Schließen
+            {t("common.close")}
           </WindowsButton>
         </>
       }
@@ -44,8 +46,8 @@ export function WmiFiltersManagerDialog({ onClose }: { onClose: () => void }) {
         <table className="min-w-full text-sm">
           <thead className="sticky top-0 bg-slate-100 text-left text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400">
             <tr>
-              <th className="px-2 py-1">Name</th>
-              <th className="px-2 py-1">Beschreibung</th>
+              <th className="px-2 py-1">{t("gpo.common.name")}</th>
+              <th className="px-2 py-1">{t("gpo.common.description")}</th>
               <th className="px-2 py-1" />
             </tr>
           </thead>
@@ -58,10 +60,10 @@ export function WmiFiltersManagerDialog({ onClose }: { onClose: () => void }) {
                   <button
                     className="text-xs text-red-600 hover:underline"
                     onClick={() => {
-                      if (confirm(`WMI-Filter "${f.name}" wirklich löschen?`)) deleteMutation.mutate(f.dn);
+                      if (confirm(t("gpo.wmiFilters.confirmDelete", { name: f.name }))) deleteMutation.mutate(f.dn);
                     }}
                   >
-                    Entfernen
+                    {t("gpo.common.remove")}
                   </button>
                 </td>
               </tr>
@@ -69,7 +71,7 @@ export function WmiFiltersManagerDialog({ onClose }: { onClose: () => void }) {
             {filters.length === 0 && (
               <tr>
                 <td colSpan={3} className="px-2 py-4 text-center text-slate-400">
-                  Keine WMI-Filter vorhanden.
+                  {t("gpo.wmiFilters.none")}
                 </td>
               </tr>
             )}
@@ -83,6 +85,7 @@ export function WmiFiltersManagerDialog({ onClose }: { onClose: () => void }) {
 }
 
 function NewWmiFilterDialog({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [namespace, setNamespace] = useState("root\\CIMv2");
@@ -93,7 +96,7 @@ function NewWmiFilterDialog({ onDone }: { onDone: () => void }) {
   const mutation = useMutation({
     mutationFn: () => api.post("/api/directory/wmi-filters", { name, description, namespace, query }),
     onSuccess: () => {
-      pushToast("success", "WMI-Filter erstellt.");
+      pushToast("success", t("gpo.wmiFilters.created"));
       queryClient.invalidateQueries({ queryKey: ["wmi-filters"] });
       onDone();
     },
@@ -104,34 +107,34 @@ function NewWmiFilterDialog({ onDone }: { onDone: () => void }) {
 
   return (
     <WindowsDialog
-      title="Neuer WMI-Filter"
+      title={t("gpo.wmiFilters.newTitle")}
       onClose={mutation.isPending ? () => {} : onDone}
       footer={
         <>
           <WindowsButton type="button" variant="primary" disabled={!valid || mutation.isPending} onClick={() => mutation.mutate()}>
-            {mutation.isPending ? "Wird erstellt…" : "Speichern"}
+            {mutation.isPending ? t("common.loading") : t("gpo.common.save")}
           </WindowsButton>
           <WindowsButton type="button" disabled={mutation.isPending} onClick={onDone}>
-            Abbrechen
+            {t("common.cancel")}
           </WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Name:</WinLabel>
+          <WinLabel>{t("gpo.common.name")}</WinLabel>
           <WinInput value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </div>
         <div>
-          <WinLabel>Beschreibung:</WinLabel>
+          <WinLabel>{t("gpo.common.description")}</WinLabel>
           <WinInput value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
         <div>
-          <WinLabel>Namespace:</WinLabel>
+          <WinLabel>{t("gpo.wmiFilters.namespace")}</WinLabel>
           <WinInput value={namespace} onChange={(e) => setNamespace(e.target.value)} />
         </div>
         <div>
-          <WinLabel>Abfrage (WQL):</WinLabel>
+          <WinLabel>{t("gpo.wmiFilters.query")}</WinLabel>
           <WinTextarea value={query} onChange={(e) => setQuery(e.target.value)} rows={3} />
         </div>
       </div>

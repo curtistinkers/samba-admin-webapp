@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { GpoObject } from "@samba-admin/shared";
 import { GpoScopeTab } from "./GpoScopeTab";
 import { GpoDetailsTab } from "./GpoDetailsTab";
@@ -7,15 +8,11 @@ import { GpoDelegationTab } from "./GpoDelegationTab";
 
 type PropertiesTab = "scope" | "details" | "settings" | "delegation";
 
-const TABS: { id: PropertiesTab; label: string }[] = [
-  { id: "scope", label: "Bereich" },
-  { id: "details", label: "Details" },
-  { id: "settings", label: "Einstellungen" },
-  { id: "delegation", label: "Delegierung" },
-];
+const TABS: PropertiesTab[] = ["scope", "details", "settings", "delegation"];
 
 /** Mirrors real GPMC's GPO properties page — tabs for Bereich/Details/Einstellungen/Delegierung, shown when a GPO is single-clicked in the tree. */
 export function GpoPropertiesView({ gpo, onEdit }: { gpo: GpoObject; onEdit: () => void }) {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<PropertiesTab>("scope");
 
   return (
@@ -33,24 +30,24 @@ export function GpoPropertiesView({ gpo, onEdit }: { gpo: GpoObject; onEdit: () 
           <p className="text-xs text-slate-500 dark:text-slate-400">GUID: {`{${gpo.guid}}`}</p>
         </div>
         <button onClick={onEdit} className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700">
-          Bearbeiten
+          {t("gpo.properties.edit")}
         </button>
       </div>
 
       <div className="flex gap-0.5 border-b border-slate-300 bg-[#ece9d8] px-2 pt-1.5 dark:border-slate-700 dark:bg-slate-800">
         {TABS.map((tab) => (
           <button
-            key={tab.id}
+            key={tab}
             type="button"
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => setActiveTab(tab)}
             className={`rounded-t-sm border px-4 py-1.5 text-sm ${
-              activeTab === tab.id
+              activeTab === tab
                 ? "border-slate-400 border-b-white bg-white font-medium text-slate-900 dark:border-slate-600 dark:border-b-slate-900 dark:bg-slate-900 dark:text-slate-100"
                 : "border-transparent text-slate-600 hover:bg-white/60 dark:text-slate-400 dark:hover:bg-slate-700"
             }`}
-            style={activeTab === tab.id ? { marginBottom: -1 } : undefined}
+            style={activeTab === tab ? { marginBottom: -1 } : undefined}
           >
-            {tab.label}
+            {t(`gpo.properties.tabs.${tab}`)}
           </button>
         ))}
       </div>

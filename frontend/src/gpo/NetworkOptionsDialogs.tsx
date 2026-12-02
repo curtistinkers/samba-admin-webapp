@@ -1,24 +1,21 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation } from "@tanstack/react-query";
 import type { GpoObject, VpnConnectionPreference, DunConnectionPreference } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel, WinSelect, WinCheckbox } from "../components/WindowsDialog";
 import { useToastStore } from "../state/toastStore";
 
-const ACTION_OPTIONS = [
-  { value: "C", label: "Erstellen" },
-  { value: "R", label: "Ersetzen" },
-  { value: "U", label: "Aktualisieren" },
-  { value: "D", label: "Löschen" },
-];
+const ACTION_OPTIONS = ["C", "R", "U", "D"] as const;
 
 function useSaveNetworkOptions(gpo: GpoObject, uid: string | undefined, onSaved: () => void) {
+  const { t } = useTranslation();
   const pushToast = useToastStore((s) => s.push);
   return useMutation({
     mutationFn: (body: unknown) =>
       uid ? api.put(`/api/gpo/${gpo.guid}/networkoptions/${uid}`, body) : api.post(`/api/gpo/${gpo.guid}/networkoptions`, body),
     onSuccess: () => {
-      pushToast("success", uid ? "Netzwerkverbindung aktualisiert." : "Netzwerkverbindung erstellt.");
+      pushToast("success", uid ? t("gpo.networkOptions.updated") : t("gpo.networkOptions.created"));
       onSaved();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -37,6 +34,7 @@ export function VpnConnectionDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const [action, setAction] = useState<VpnConnectionPreference["action"]>(item?.action ?? "U");
   const [allUsers, setAllUsers] = useState(item?.allUsers ?? false);
   const [name, setName] = useState(item?.name ?? "");
@@ -55,7 +53,7 @@ export function VpnConnectionDialog({
 
   return (
     <WindowsDialog
-      title={item ? "Eigenschaften für VPN-Verbindung" : "Neue Eigenschaften für VPN-Verbindung"}
+      title={item ? t("gpo.networkOptions.vpnEditTitle") : t("gpo.networkOptions.vpnNewTitle")}
       onClose={onClose}
       maxWidthClassName="max-w-lg"
       footer={
@@ -85,50 +83,50 @@ export function VpnConnectionDialog({
               })
             }
           >
-            OK
+            {t("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Aktion:</WinLabel>
+          <WinLabel>{t("gpo.common.action")}</WinLabel>
           <WinSelect value={action} onChange={(e) => setAction(e.target.value as VpnConnectionPreference["action"])}>
-            {ACTION_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
+            {ACTION_OPTIONS.map((actionCode) => (
+              <option key={actionCode} value={actionCode}>
+                {t(`gpo.actions.${actionCode}`)}
               </option>
             ))}
           </WinSelect>
         </div>
-        <WinCheckbox label="Für alle Benutzer verfügbar" checked={allUsers} onChange={(e) => setAllUsers(e.target.checked)} />
+        <WinCheckbox label={t("gpo.networkOptions.allUsers")} checked={allUsers} onChange={(e) => setAllUsers(e.target.checked)} />
         <div>
-          <WinLabel>Name:</WinLabel>
+          <WinLabel>{t("gpo.common.name")}</WinLabel>
           <WinInput value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </div>
         <div>
-          <WinLabel>Hostname oder IP-Adresse:</WinLabel>
+          <WinLabel>{t("gpo.networkOptions.hostOrIp")}</WinLabel>
           <WinInput value={ipAddress} onChange={(e) => setIpAddress(e.target.value)} placeholder="10.10.10.50" />
         </div>
         <div>
-          <WinLabel>VPN-Typ:</WinLabel>
+          <WinLabel>{t("gpo.networkOptions.vpnType")}</WinLabel>
           <WinSelect value={vpnStrategy} onChange={(e) => setVpnStrategy(e.target.value as VpnConnectionPreference["vpnStrategy"])}>
-            <option value="VS_Automatic">Automatisch</option>
-            <option value="VS_PptpOnly">Nur PPTP</option>
-            <option value="VS_L2tpOnly">Nur L2TP/IPsec</option>
-            <option value="VS_SstpOnly">Nur SSTP</option>
-            <option value="VS_IkeV2Only">Nur IKEv2</option>
+            <option value="VS_Automatic">{t("gpo.networkOptions.vpnTypes.automatic")}</option>
+            <option value="VS_PptpOnly">{t("gpo.networkOptions.vpnTypes.pptp")}</option>
+            <option value="VS_L2tpOnly">{t("gpo.networkOptions.vpnTypes.l2tp")}</option>
+            <option value="VS_SstpOnly">{t("gpo.networkOptions.vpnTypes.sstp")}</option>
+            <option value="VS_IkeV2Only">{t("gpo.networkOptions.vpnTypes.ikev2")}</option>
           </WinSelect>
         </div>
-        <WinCheckbox label="DNS-Namen für Verbindung verwenden" checked={useDNS} onChange={(e) => setUseDNS(e.target.checked)} />
-        <WinCheckbox label="Symbol im Infobereich anzeigen" checked={trayIcon} onChange={(e) => setTrayIcon(e.target.checked)} />
-        <WinCheckbox label="Fortschritt beim Verbinden anzeigen" checked={showProgress} onChange={(e) => setShowProgress(e.target.checked)} />
-        <WinCheckbox label="Kennwort anzeigen" checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} />
-        <WinCheckbox label="Domäne anzeigen" checked={showDomain} onChange={(e) => setShowDomain(e.target.checked)} />
-        <WinCheckbox label="Bei Verbindungsabbruch erneut verbinden" checked={reconnect} onChange={(e) => setReconnect(e.target.checked)} />
+        <WinCheckbox label={t("gpo.networkOptions.useDnsName")} checked={useDNS} onChange={(e) => setUseDNS(e.target.checked)} />
+        <WinCheckbox label={t("gpo.networkOptions.showTrayIcon")} checked={trayIcon} onChange={(e) => setTrayIcon(e.target.checked)} />
+        <WinCheckbox label={t("gpo.networkOptions.showProgress")} checked={showProgress} onChange={(e) => setShowProgress(e.target.checked)} />
+        <WinCheckbox label={t("gpo.networkOptions.showPassword")} checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} />
+        <WinCheckbox label={t("gpo.networkOptions.showDomain")} checked={showDomain} onChange={(e) => setShowDomain(e.target.checked)} />
+        <WinCheckbox label={t("gpo.networkOptions.reconnect")} checked={reconnect} onChange={(e) => setReconnect(e.target.checked)} />
         <div>
-          <WinLabel>Anzahl Wahlwiederholungen:</WinLabel>
+          <WinLabel>{t("gpo.networkOptions.redialCount")}</WinLabel>
           <WinInput type="number" min={0} value={redialCount} onChange={(e) => setRedialCount(Number(e.target.value) || 0)} />
         </div>
       </div>
@@ -148,6 +146,7 @@ export function DunConnectionDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const [action, setAction] = useState<DunConnectionPreference["action"]>(item?.action ?? "U");
   const [allUsers, setAllUsers] = useState(item?.allUsers ?? false);
   const [name, setName] = useState(item?.name ?? "");
@@ -158,7 +157,7 @@ export function DunConnectionDialog({
 
   return (
     <WindowsDialog
-      title={item ? "Eigenschaften für DFÜ-Verbindung" : "Neue Eigenschaften für DFÜ-Verbindung"}
+      title={item ? t("gpo.networkOptions.dunEditTitle") : t("gpo.networkOptions.dunNewTitle")}
       onClose={onClose}
       footer={
         <>
@@ -167,30 +166,30 @@ export function DunConnectionDialog({
             disabled={!valid || saveMutation.isPending}
             onClick={() => saveMutation.mutate({ kind: "dun", action, allUsers, name, phoneNumber })}
           >
-            OK
+            {t("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Aktion:</WinLabel>
+          <WinLabel>{t("gpo.common.action")}</WinLabel>
           <WinSelect value={action} onChange={(e) => setAction(e.target.value as DunConnectionPreference["action"])}>
-            {ACTION_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
+            {ACTION_OPTIONS.map((actionCode) => (
+              <option key={actionCode} value={actionCode}>
+                {t(`gpo.actions.${actionCode}`)}
               </option>
             ))}
           </WinSelect>
         </div>
-        <WinCheckbox label="Für alle Benutzer verfügbar" checked={allUsers} onChange={(e) => setAllUsers(e.target.checked)} />
+        <WinCheckbox label={t("gpo.networkOptions.allUsers")} checked={allUsers} onChange={(e) => setAllUsers(e.target.checked)} />
         <div>
-          <WinLabel>Name:</WinLabel>
+          <WinLabel>{t("gpo.common.name")}</WinLabel>
           <WinInput value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </div>
         <div>
-          <WinLabel>Telefonnummer:</WinLabel>
+          <WinLabel>{t("gpo.networkOptions.phoneNumber")}</WinLabel>
           <WinInput value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="1-555-1212" />
         </div>
       </div>

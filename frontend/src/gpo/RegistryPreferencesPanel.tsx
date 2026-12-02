@@ -1,4 +1,5 @@
 import { useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GpoObject, RegistryPreference } from "@samba-admin/shared";
 import { api } from "../api/client";
@@ -6,15 +7,9 @@ import { useToastStore } from "../state/toastStore";
 import { ContextMenu, type ContextMenuEntry } from "../components/ContextMenu";
 import { RegistryPreferenceDialog } from "./RegistryPreferenceDialog";
 
-const ACTION_LABELS: Record<RegistryPreference["action"], string> = {
-  C: "Erstellen",
-  R: "Ersetzen",
-  U: "Aktualisieren",
-  D: "Löschen",
-};
-
 /** Mirrors real GPME's Einstellungen > Windows-Einstellungen > Registrierung list view, for either config side. */
 export function RegistryPreferencesPanel({ gpo, scope }: { gpo: GpoObject; scope: "machine" | "user" }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
   const [menu, setMenu] = useState<{ x: number; y: number; item?: RegistryPreference }>();
@@ -30,7 +25,7 @@ export function RegistryPreferencesPanel({ gpo, scope }: { gpo: GpoObject; scope
   const deleteMutation = useMutation({
     mutationFn: (uid: string) => api.delete(`/api/gpo/${gpo.guid}/registry/${scope}/${uid}`),
     onSuccess: () => {
-      pushToast("success", "Registrierungselement gelöscht.");
+      pushToast("success", t("gpo.registry.deleted"));
       invalidate();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -45,16 +40,16 @@ export function RegistryPreferencesPanel({ gpo, scope }: { gpo: GpoObject; scope
   }
 
   const entries: ContextMenuEntry[] | undefined = menu && [
-    { label: "Neu", children: [{ label: "Registrierungselement...", onClick: () => setEditing({}) }] },
+    { label: t("gpo.common.new"), children: [{ label: t("gpo.registry.newItem"), onClick: () => setEditing({}) }] },
     ...(menu.item
       ? ([
           { separator: true },
-          { label: "Eigenschaften...", onClick: () => setEditing({ item: menu.item }) },
+          { label: t("gpo.common.properties"), onClick: () => setEditing({ item: menu.item }) },
           {
-            label: "Löschen",
+            label: t("gpo.common.delete"),
             danger: true,
             onClick: () => {
-              if (confirm(`Registrierungselement "${menu.item!.valueName || menu.item!.key}" wirklich löschen?`)) {
+              if (confirm(t("gpo.registry.confirmDelete", { name: menu.item!.valueName || menu.item!.key }))) {
                 deleteMutation.mutate(menu.item!.uid);
               }
             },
@@ -73,29 +68,27 @@ export function RegistryPreferencesPanel({ gpo, scope }: { gpo: GpoObject; scope
           <rect x="4" y="9.5" width="5" height="1.5" fill="#78909C" />
         </svg>
         <div>
-          <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">Registrierung</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Registrierungseinstellungen, die für {scope === "machine" ? "Computer" : "Benutzer"} bereitgestellt werden.
-          </p>
+          <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">{t("gpo.registry.title")}</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t("gpo.registry.scopeDescription", { scope: t(`gpo.common.scope.${scope}`) })}</p>
         </div>
       </div>
 
       <div className="flex-1 overflow-auto">
         {query.isLoading ? (
-          <p className="p-4 text-sm text-slate-400">Lade…</p>
+          <p className="p-4 text-sm text-slate-400">{t("common.loading")}</p>
         ) : items.length === 0 ? (
           <div className="flex h-40 items-center justify-center text-sm text-slate-400">
-            Rechtsklick → Neu, um ein Registrierungselement hinzuzufügen.
+            {t("gpo.registry.emptyHint")}
           </div>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-300 dark:border-slate-600">
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Name</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Typ</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Daten</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Reihenfolge</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Aktion</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.name")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.type")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.registry.data")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.registry.order")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.action")}</th>
               </tr>
             </thead>
             <tbody>
@@ -107,12 +100,12 @@ export function RegistryPreferencesPanel({ gpo, scope }: { gpo: GpoObject; scope
                   onContextMenu={(e) => handleContextMenu(e, item)}
                 >
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
-                    {item.hive}\{item.key}\{item.valueName || "(Standard)"}
+                    {item.hive}\{item.key}\{item.valueName || t("gpo.registry.default")}
                   </td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.valueType}</td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.value}</td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.order + 1}</td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{ACTION_LABELS[item.action]}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{t(`gpo.actions.${item.action}`)}</td>
                 </tr>
               ))}
             </tbody>

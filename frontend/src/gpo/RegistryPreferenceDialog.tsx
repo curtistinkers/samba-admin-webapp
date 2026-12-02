@@ -1,16 +1,12 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation } from "@tanstack/react-query";
 import type { GpoObject, RegistryPreference } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel, WinSelect, WinTextarea } from "../components/WindowsDialog";
 import { useToastStore } from "../state/toastStore";
 
-const ACTION_OPTIONS = [
-  { value: "C", label: "Erstellen" },
-  { value: "R", label: "Ersetzen" },
-  { value: "U", label: "Aktualisieren" },
-  { value: "D", label: "Löschen" },
-];
+const ACTION_OPTIONS = ["C", "R", "U", "D"] as const;
 
 // Real GPME only offers the hive that matches the config side being edited
 // (Computer Configuration -> HKLM, User Configuration -> HKCU) plus the two
@@ -23,6 +19,7 @@ const HIVE_OPTIONS_BY_SCOPE: Record<"machine" | "user", RegistryPreference["hive
 const TYPE_OPTIONS: RegistryPreference["valueType"][] = ["REG_SZ", "REG_EXPAND_SZ", "REG_BINARY", "REG_DWORD", "REG_MULTI_SZ", "REG_QWORD"];
 
 function useSaveRegistry(gpo: GpoObject, scope: "machine" | "user", uid: string | undefined, onSaved: () => void) {
+  const { t } = useTranslation();
   const pushToast = useToastStore((s) => s.push);
   return useMutation({
     mutationFn: (body: unknown) =>
@@ -30,7 +27,7 @@ function useSaveRegistry(gpo: GpoObject, scope: "machine" | "user", uid: string 
         ? api.put(`/api/gpo/${gpo.guid}/registry/${scope}/${uid}`, body)
         : api.post(`/api/gpo/${gpo.guid}/registry/${scope}`, body),
     onSuccess: () => {
-      pushToast("success", uid ? "Registrierungselement aktualisiert." : "Registrierungselement erstellt.");
+      pushToast("success", uid ? t("gpo.registry.updated") : t("gpo.registry.created"));
       onSaved();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -51,6 +48,7 @@ export function RegistryPreferenceDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useTranslation();
   const [action, setAction] = useState<RegistryPreference["action"]>(item?.action ?? "U");
   const [hive, setHive] = useState<RegistryPreference["hive"]>(item?.hive ?? HIVE_OPTIONS_BY_SCOPE[scope][0]);
   const [key, setKey] = useState(item?.key ?? "");
@@ -63,7 +61,7 @@ export function RegistryPreferenceDialog({
 
   return (
     <WindowsDialog
-      title={item ? "Eigenschaften für Registrierung" : "Neue Eigenschaften für Registrierung"}
+      title={item ? t("gpo.registry.editTitle") : t("gpo.registry.newTitle")}
       onClose={onClose}
       footer={
         <>
@@ -82,25 +80,25 @@ export function RegistryPreferenceDialog({
               })
             }
           >
-            OK
+            {t("gpo.common.ok")}
           </WindowsButton>
-          <WindowsButton onClick={onClose}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onClose}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Aktion:</WinLabel>
+          <WinLabel>{t("gpo.common.action")}</WinLabel>
           <WinSelect value={action} onChange={(e) => setAction(e.target.value as RegistryPreference["action"])}>
             {ACTION_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
+              <option key={o} value={o}>
+                {t(`gpo.actions.${o}`)}
               </option>
             ))}
           </WinSelect>
         </div>
         <div>
-          <WinLabel>Struktur:</WinLabel>
+          <WinLabel>{t("gpo.registry.hive")}</WinLabel>
           <WinSelect value={hive} onChange={(e) => setHive(e.target.value as RegistryPreference["hive"])}>
             {HIVE_OPTIONS_BY_SCOPE[scope].map((h) => (
               <option key={h} value={h}>
@@ -110,15 +108,15 @@ export function RegistryPreferenceDialog({
           </WinSelect>
         </div>
         <div>
-          <WinLabel>Schlüsselpfad:</WinLabel>
+          <WinLabel>{t("gpo.registry.keyPath")}</WinLabel>
           <WinInput value={key} onChange={(e) => setKey(e.target.value)} placeholder="Software\Contoso" autoFocus />
         </div>
         <div>
-          <WinLabel>Wertename:</WinLabel>
-          <WinInput value={valueName} onChange={(e) => setValueName(e.target.value)} placeholder="(Standard) leer lassen" />
+          <WinLabel>{t("gpo.registry.valueName")}</WinLabel>
+          <WinInput value={valueName} onChange={(e) => setValueName(e.target.value)} placeholder={t("gpo.registry.defaultValueHint")} />
         </div>
         <div>
-          <WinLabel>Werttyp:</WinLabel>
+          <WinLabel>{t("gpo.registry.valueType")}</WinLabel>
           <WinSelect value={valueType} onChange={(e) => setValueType(e.target.value as RegistryPreference["valueType"])}>
             {TYPE_OPTIONS.map((t) => (
               <option key={t} value={t}>
@@ -128,7 +126,7 @@ export function RegistryPreferenceDialog({
           </WinSelect>
         </div>
         <div>
-          <WinLabel>Wertedaten:</WinLabel>
+          <WinLabel>{t("gpo.registry.valueData")}</WinLabel>
           {valueType === "REG_MULTI_SZ" ? (
             <WinTextarea value={value} onChange={(e) => setValue(e.target.value)} rows={4} />
           ) : (

@@ -1,4 +1,5 @@
 import { useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GpoObject, DriveMapPreference } from "@samba-admin/shared";
 import { api } from "../api/client";
@@ -6,15 +7,9 @@ import { useToastStore } from "../state/toastStore";
 import { ContextMenu, type ContextMenuEntry } from "../components/ContextMenu";
 import { DriveMapDialog } from "./DriveMapDialog";
 
-const ACTION_LABELS: Record<DriveMapPreference["action"], string> = {
-  C: "Erstellen",
-  R: "Ersetzen",
-  U: "Aktualisieren",
-  D: "Löschen",
-};
-
 /** Mirrors real GPME's Benutzerkonfiguration > Einstellungen > Windows-Einstellungen > Laufwerkzuordnungen list view. */
 export function DriveMapsPanel({ gpo }: { gpo: GpoObject }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
   const [menu, setMenu] = useState<{ x: number; y: number; item?: DriveMapPreference }>();
@@ -30,7 +25,7 @@ export function DriveMapsPanel({ gpo }: { gpo: GpoObject }) {
   const deleteMutation = useMutation({
     mutationFn: (uid: string) => api.delete(`/api/gpo/${gpo.guid}/drivemaps/${uid}`),
     onSuccess: () => {
-      pushToast("success", "Laufwerkzuordnung gelöscht.");
+      pushToast("success", t("gpo.driveMaps.deleted"));
       invalidate();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -45,16 +40,16 @@ export function DriveMapsPanel({ gpo }: { gpo: GpoObject }) {
   }
 
   const entries: ContextMenuEntry[] | undefined = menu && [
-    { label: "Neu", children: [{ label: "Zugeordnetes Laufwerk...", onClick: () => setEditing({}) }] },
+    { label: t("gpo.common.new"), children: [{ label: t("gpo.driveMaps.newItem"), onClick: () => setEditing({}) }] },
     ...(menu.item
       ? ([
           { separator: true },
-          { label: "Eigenschaften...", onClick: () => setEditing({ item: menu.item }) },
+          { label: t("gpo.common.properties"), onClick: () => setEditing({ item: menu.item }) },
           {
-            label: "Löschen",
+            label: t("gpo.common.delete"),
             danger: true,
             onClick: () => {
-              if (confirm(`Laufwerkzuordnung "${menu.item!.path}" wirklich löschen?`)) {
+              if (confirm(t("gpo.driveMaps.confirmDelete", { name: menu.item!.path }))) {
                 deleteMutation.mutate(menu.item!.uid);
               }
             },
@@ -72,27 +67,27 @@ export function DriveMapsPanel({ gpo }: { gpo: GpoObject }) {
           <circle cx="12.5" cy="10.5" r="1.5" fill="#4CAF50" />
         </svg>
         <div>
-          <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">Laufwerkzuordnungen</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Netzlaufwerke, die für Benutzer bereitgestellt werden.</p>
+          <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">{t("gpo.driveMaps.title")}</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t("gpo.driveMaps.description")}</p>
         </div>
       </div>
 
       <div className="flex-1 overflow-auto">
         {query.isLoading ? (
-          <p className="p-4 text-sm text-slate-400">Lade…</p>
+          <p className="p-4 text-sm text-slate-400">{t("common.loading")}</p>
         ) : items.length === 0 ? (
           <div className="flex h-40 items-center justify-center text-sm text-slate-400">
-            Rechtsklick → Neu, um eine Laufwerkzuordnung hinzuzufügen.
+            {t("gpo.driveMaps.emptyHint")}
           </div>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-300 dark:border-slate-600">
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Laufwerk</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Standort</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Bezeichnung</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Reihenfolge</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Aktion</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.driveMaps.drive")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.driveMaps.location")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.driveMaps.label")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.driveMaps.order")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.common.action")}</th>
               </tr>
             </thead>
             <tbody>
@@ -104,12 +99,12 @@ export function DriveMapsPanel({ gpo }: { gpo: GpoObject }) {
                   onContextMenu={(e) => handleContextMenu(e, item)}
                 >
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
-                    {item.useLetter && item.letter ? `${item.letter}:` : "Erster verfügbarer"}
+                    {item.useLetter && item.letter ? `${item.letter}:` : t("gpo.driveMaps.firstAvailable")}
                   </td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.path}</td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.label}</td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.order + 1}</td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{ACTION_LABELS[item.action]}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{t(`gpo.actions.${item.action}`)}</td>
                 </tr>
               ))}
             </tbody>

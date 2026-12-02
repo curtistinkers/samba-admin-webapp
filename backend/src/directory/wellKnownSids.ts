@@ -1,3 +1,5 @@
+import type { WellKnownPrincipalNameId } from "@samba-admin/shared";
+
 /**
  * Samba's own SDDL renderer (`security.descriptor.as_sddl()`, used by
  * gpo-security.py) writes well-known trustees using their short two-letter
@@ -7,46 +9,46 @@
  *
  * Domain-relative aliases (DA/EA/DU/DC/...) resolve to *this* domain's own
  * built-in groups regardless of which literal SID they carry underneath, so
- * a name here is enough — no domain SID math needed for display purposes.
+ * a stable name ID here is enough — no domain SID math needed for display purposes.
  */
-export const SDDL_ALIAS_NAMES: Record<string, string> = {
-  AN: "Anonymous",
-  AO: "Konten-Operatoren",
-  AU: "Authentifizierte Benutzer",
-  BA: "Administratoren",
-  BG: "Gäste",
-  BO: "Sicherungs-Operatoren",
-  BU: "Benutzer",
-  CA: "Zertifikatserver-Administratoren",
-  CG: "Ersteller-Gruppe",
-  CO: "Ersteller-Besitzer",
-  DA: "Domänen-Admins",
-  DC: "Domänencomputer",
-  DD: "Domänencontroller",
-  DG: "Domänen-Gäste",
-  DU: "Domänen-Benutzer",
-  EA: "Organisations-Admins",
-  ED: "Organisations-Domänencontroller",
-  IU: "Interaktiv angemeldete Benutzer",
-  NO: "Netzwerkkonfigurations-Operatoren",
-  NU: "Netzwerkanmeldungsbenutzer",
-  PA: "Richtlinien-Admins der Gruppe",
-  PO: "Druck-Operatoren",
-  PS: "Selbst (Principal Self)",
-  RC: "Eingeschränkter Code",
-  RD: "Remotedesktopbenutzer",
-  RE: "Replikations-Operatoren",
-  RS: "RAS-Server",
-  SA: "Schema-Admins",
-  SO: "Server-Operatoren",
-  SU: "Dienstanmeldungsbenutzer",
-  SY: "SYSTEM",
-  WD: "Jeder",
+export const SDDL_ALIAS_NAME_IDS: Record<string, WellKnownPrincipalNameId> = {
+  AN: "anonymous",
+  AO: "accountOperators",
+  AU: "authenticatedUsers",
+  BA: "administrators",
+  BG: "guests",
+  BO: "backupOperators",
+  BU: "users",
+  CA: "certificatePublishers",
+  CG: "creatorGroup",
+  CO: "creatorOwner",
+  DA: "domainAdmins",
+  DC: "domainComputers",
+  DD: "domainControllers",
+  DG: "domainGuests",
+  DU: "domainUsers",
+  EA: "enterpriseAdmins",
+  ED: "enterpriseDomainControllers",
+  IU: "interactiveUsers",
+  NO: "networkConfigurationOperators",
+  NU: "networkLogonUsers",
+  PA: "groupPolicyCreatorOwners",
+  PO: "printOperators",
+  PS: "principalSelf",
+  RC: "restrictedCode",
+  RD: "remoteDesktopUsers",
+  RE: "replicator",
+  RS: "rasServers",
+  SA: "schemaAdmins",
+  SO: "serverOperators",
+  SU: "serviceLogonUsers",
+  SY: "system",
+  WD: "everyone",
 };
 
 /** True for a trustee field that's a short SDDL alias rather than a literal "S-1-5-..." SID string. */
 export function isSddlAlias(trustee: string): boolean {
-  return !trustee.startsWith("S-") && trustee in SDDL_ALIAS_NAMES;
+  return !trustee.startsWith("S-") && Object.prototype.hasOwnProperty.call(SDDL_ALIAS_NAME_IDS, trustee);
 }
 
 /**
@@ -70,11 +72,11 @@ export function trusteeToLiteralSid(trustee: string): string {
 }
 
 /** Full literal SIDs with no AD object at all (as opposed to the two-letter aliases above, which Samba never expands to these in SDDL output, but may appear if a descriptor was authored elsewhere). */
-export const WELL_KNOWN_LITERAL_SIDS: Record<string, string> = {
-  "S-1-1-0": "Jeder",
-  "S-1-5-11": "Authentifizierte Benutzer",
-  "S-1-5-18": "SYSTEM",
-  "S-1-5-9": "Organisations-Domänencontroller",
-  "S-1-3-0": "Ersteller-Besitzer",
-  "S-1-5-32-544": "Administratoren",
+export const WELL_KNOWN_LITERAL_SID_NAME_IDS: Record<string, WellKnownPrincipalNameId> = {
+  "S-1-1-0": "everyone",
+  "S-1-5-11": "authenticatedUsers",
+  "S-1-5-18": "system",
+  "S-1-5-9": "enterpriseDomainControllers",
+  "S-1-3-0": "creatorOwner",
+  "S-1-5-32-544": "administrators",
 };

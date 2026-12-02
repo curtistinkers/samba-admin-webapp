@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel } from "../components/WindowsDialog";
 import { useGpoCreateJob } from "./useGpoCreateJob";
 
 /** Mirrors real GPMC's "Gruppenrichtlinienobjekt hier erstellen und verknüpfen..." (right-click an OU). */
 export function CreateAndLinkGpoDialog({ targetDn, targetName, onDone }: { targetDn: string; targetName: string; onDone: () => void }) {
+  const { t } = useTranslation();
   const [displayName, setDisplayName] = useState("");
   const { start, pending } = useGpoCreateJob(onDone);
 
@@ -15,24 +17,24 @@ export function CreateAndLinkGpoDialog({ targetDn, targetName, onDone }: { targe
 
   return (
     <WindowsDialog
-      title="Neues Gruppenrichtlinienobjekt"
+      title={t("gpo.dialog.newTitle")}
       icon={<span className="text-2xl">📋</span>}
       createIn={targetName}
       onClose={pending ? () => {} : onDone}
       footer={
         <>
           <WindowsButton type="button" variant="primary" disabled={!valid || pending} onClick={submit}>
-            {pending ? "Wird erstellt…" : "OK"}
+            {pending ? t("common.loading") : t("gpo.dialog.ok")}
           </WindowsButton>
           <WindowsButton type="button" disabled={pending} onClick={onDone}>
-            Abbrechen
+            {t("common.cancel")}
           </WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Name:</WinLabel>
+          <WinLabel>{t("gpo.dialog.name")}</WinLabel>
           <WinInput
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
@@ -43,8 +45,7 @@ export function CreateAndLinkGpoDialog({ targetDn, targetName, onDone }: { targe
         </div>
         {pending && (
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Wird erstellt… Dies kann einige Minuten dauern, da die Berechtigungen im SYSVOL-Verzeichnis aktualisiert werden. Der Vorgang läuft auf
-            dem Server weiter, auch wenn dieses Fenster geschlossen wird.
+            {t("gpo.dialog.creatingDescription")}
           </p>
         )}
       </div>

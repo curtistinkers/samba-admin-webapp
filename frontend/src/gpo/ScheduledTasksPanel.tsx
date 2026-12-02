@@ -1,4 +1,5 @@
 import { useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GpoObject, ScheduledTaskPreference } from "@samba-admin/shared";
 import { api } from "../api/client";
@@ -6,15 +7,9 @@ import { useToastStore } from "../state/toastStore";
 import { ContextMenu, type ContextMenuEntry } from "../components/ContextMenu";
 import { ScheduledTaskDialog } from "./ScheduledTaskDialog";
 
-const ACTION_LABELS: Record<ScheduledTaskPreference["action"], string> = {
-  C: "Erstellen",
-  R: "Ersetzen",
-  U: "Aktualisieren",
-  D: "Löschen",
-};
-
 /** Mirrors real GPME's Einstellungen > Systemsteuerungseinstellungen > Geplante Aufgaben list view, for either config side. */
 export function ScheduledTasksPanel({ gpo, scope }: { gpo: GpoObject; scope: "machine" | "user" }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
   const [menu, setMenu] = useState<{ x: number; y: number; item?: ScheduledTaskPreference }>();
@@ -30,7 +25,7 @@ export function ScheduledTasksPanel({ gpo, scope }: { gpo: GpoObject; scope: "ma
   const deleteMutation = useMutation({
     mutationFn: (uid: string) => api.delete(`/api/gpo/${gpo.guid}/scheduledtasks/${scope}/${uid}`),
     onSuccess: () => {
-      pushToast("success", "Geplante Aufgabe gelöscht.");
+      pushToast("success", t("gpo.scheduledTasks.deleted"));
       invalidate();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -45,16 +40,16 @@ export function ScheduledTasksPanel({ gpo, scope }: { gpo: GpoObject; scope: "ma
   }
 
   const entries: ContextMenuEntry[] | undefined = menu && [
-    { label: "Neu", children: [{ label: "Aufgabe (mind. Windows 7)...", onClick: () => setEditing({}) }] },
+    { label: t("gpo.common.new"), children: [{ label: t("gpo.scheduledTasks.newItem"), onClick: () => setEditing({}) }] },
     ...(menu.item
       ? ([
           { separator: true },
-          { label: "Eigenschaften...", onClick: () => setEditing({ item: menu.item }) },
+          { label: t("gpo.common.properties"), onClick: () => setEditing({ item: menu.item }) },
           {
-            label: "Löschen",
+            label: t("gpo.common.delete"),
             danger: true,
             onClick: () => {
-              if (confirm(`Aufgabe "${menu.item!.name}" wirklich löschen?`)) {
+              if (confirm(t("gpo.scheduledTasks.confirmDelete", { name: menu.item!.name }))) {
                 deleteMutation.mutate(menu.item!.uid);
               }
             },
@@ -72,29 +67,27 @@ export function ScheduledTasksPanel({ gpo, scope }: { gpo: GpoObject; scope: "ma
           <path d="M8 5.5V8l1.8 1.2" stroke="#78909C" strokeWidth="1" fill="none" strokeLinecap="round" />
         </svg>
         <div>
-          <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">Geplante Aufgaben</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Aufgaben, die für {scope === "machine" ? "Computer" : "Benutzer"} bereitgestellt werden.
-          </p>
+          <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">{t("gpo.scheduledTasks.title")}</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t("gpo.scheduledTasks.scopeDescription", { scope: t(`gpo.common.scope.${scope}`) })}</p>
         </div>
       </div>
 
       <div className="flex-1 overflow-auto">
         {query.isLoading ? (
-          <p className="p-4 text-sm text-slate-400">Lade…</p>
+          <p className="p-4 text-sm text-slate-400">{t("common.loading")}</p>
         ) : items.length === 0 ? (
           <div className="flex h-40 items-center justify-center text-sm text-slate-400">
-            Rechtsklick → Neu, um eine geplante Aufgabe hinzuzufügen.
+            {t("gpo.scheduledTasks.emptyHint")}
           </div>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-300 dark:border-slate-600">
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Name</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Typ</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Trigger</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Aktionen</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Aktion (GPO)</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.scheduledTasks.name")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.scheduledTasks.type")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.scheduledTasks.triggers")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.scheduledTasks.actions")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.scheduledTasks.gpoAction")}</th>
               </tr>
             </thead>
             <tbody>
@@ -106,10 +99,10 @@ export function ScheduledTasksPanel({ gpo, scope }: { gpo: GpoObject; scope: "ma
                   onContextMenu={(e) => handleContextMenu(e, item)}
                 >
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.name}</td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.immediate ? "Sofortige Aufgabe" : "Geplante Aufgabe"}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.immediate ? t("gpo.scheduledTasks.immediate") : t("gpo.scheduledTasks.scheduled")}</td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.immediate ? "—" : item.triggers.length}</td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{item.actions.length}</td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{ACTION_LABELS[item.action]}</td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{t(`gpo.actions.${item.action}`)}</td>
                 </tr>
               ))}
             </tbody>

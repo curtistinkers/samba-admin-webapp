@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { AdGroup, CreateGroupRequest } from "@samba-admin/shared";
 import { api, encodeDn } from "../api/client";
 import { Button } from "../components/Button";
@@ -10,6 +11,7 @@ import { dnToPath } from "./dnPath";
 
 /** Mirrors the classic ADUC "New Object - Group" dialog: name, scope, type. */
 export function NewGroupDialog({ parentOuDn, onDone }: { parentOuDn: string; onDone: () => void }) {
+  const { t } = useTranslation();
   const [sAMAccountName, setSam] = useState("");
   const [groupScope, setGroupScope] = useState<AdGroup["groupScope"]>("global");
   const [groupType, setGroupType] = useState<AdGroup["groupType"]>("security");
@@ -19,7 +21,7 @@ export function NewGroupDialog({ parentOuDn, onDone }: { parentOuDn: string; onD
   const createMutation = useMutation({
     mutationFn: (req: CreateGroupRequest) => api.post("/api/directory/groups", req),
     onSuccess: () => {
-      pushToast("success", "Gruppe erstellt.");
+      pushToast("success", t("directory.groupCreated"));
       queryClient.invalidateQueries({ queryKey: ["objects", parentOuDn] });
       onDone();
     },
@@ -30,7 +32,7 @@ export function NewGroupDialog({ parentOuDn, onDone }: { parentOuDn: string; onD
 
   return (
     <WindowsDialog
-      title="Neues Objekt - Gruppe"
+      title={t("directory.newGroupTitle")}
       icon={<span className="text-2xl">👥</span>}
       createIn={dnToPath(parentOuDn)}
       onClose={onDone}
@@ -43,25 +45,25 @@ export function NewGroupDialog({ parentOuDn, onDone }: { parentOuDn: string; onD
           >
             OK
           </WindowsButton>
-          <WindowsButton onClick={onDone}>Abbrechen</WindowsButton>
+          <WindowsButton onClick={onDone}>{t("common.cancel")}</WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Gruppenname:</WinLabel>
+          <WinLabel>{t("directory.groupName")}</WinLabel>
           <WinInput value={sAMAccountName} onChange={(e) => setSam(e.target.value)} autoFocus />
         </div>
 
         <div className="flex gap-6 pt-2">
           <div className="flex-1">
-            <p className="mb-1 text-sm font-medium text-slate-800 dark:text-slate-200">Gruppenbereich</p>
+            <p className="mb-1 text-sm font-medium text-slate-800 dark:text-slate-200">{t("directory.groupScope")}</p>
             <div className="space-y-1">
               {(
                 [
-                  ["domainLocal", "Domänenlokal"],
-                  ["global", "Global"],
-                  ["universal", "Universal"],
+                  ["domainLocal", t("directory.scope.domainLocal")],
+                  ["global", t("directory.scope.global")],
+                  ["universal", t("directory.scope.universal")],
                 ] as const
               ).map(([value, label]) => (
                 <label key={value} className="flex items-center gap-2 text-sm text-slate-800 dark:text-slate-200">
@@ -78,12 +80,12 @@ export function NewGroupDialog({ parentOuDn, onDone }: { parentOuDn: string; onD
             </div>
           </div>
           <div className="flex-1">
-            <p className="mb-1 text-sm font-medium text-slate-800 dark:text-slate-200">Gruppentyp</p>
+            <p className="mb-1 text-sm font-medium text-slate-800 dark:text-slate-200">{t("directory.groupTypeLabel")}</p>
             <div className="space-y-1">
               {(
                 [
-                  ["security", "Sicherheit"],
-                  ["distribution", "Verteilung"],
+                  ["security", t("directory.groupType.security")],
+                  ["distribution", t("directory.groupType.distribution")],
                 ] as const
               ).map(([value, label]) => (
                 <label key={value} className="flex items-center gap-2 text-sm text-slate-800 dark:text-slate-200">
@@ -106,13 +108,14 @@ export function NewGroupDialog({ parentOuDn, onDone }: { parentOuDn: string; onD
 }
 
 export function GroupDetail({ group, onChanged }: { group: AdGroup; onChanged: () => void }) {
+  const { t } = useTranslation();
   const [memberDn, setMemberDn] = useState("");
   const pushToast = useToastStore((s) => s.push);
 
   const addMember = useMutation({
     mutationFn: () => api.post(`/api/directory/groups/${encodeDn(group.dn)}/members`, { memberDn }),
     onSuccess: () => {
-      pushToast("success", "Mitglied hinzugefügt.");
+      pushToast("success", t("directory.memberAdded"));
       setMemberDn("");
       onChanged();
     },
@@ -122,7 +125,7 @@ export function GroupDetail({ group, onChanged }: { group: AdGroup; onChanged: (
   const removeMember = useMutation({
     mutationFn: (dn: string) => api.delete(`/api/directory/groups/${encodeDn(group.dn)}/members/${encodeDn(dn)}`),
     onSuccess: () => {
-      pushToast("success", "Mitglied entfernt.");
+      pushToast("success", t("directory.memberRemoved"));
       onChanged();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -131,32 +134,32 @@ export function GroupDetail({ group, onChanged }: { group: AdGroup; onChanged: (
   return (
     <div className="space-y-4">
       <dl className="grid grid-cols-3 gap-y-1 text-sm">
-        <dt className="text-slate-500">Bereich</dt>
-        <dd className="col-span-2 text-slate-900 dark:text-slate-100">{group.groupScope}</dd>
-        <dt className="text-slate-500">Typ</dt>
-        <dd className="col-span-2 text-slate-900 dark:text-slate-100">{group.groupType}</dd>
+        <dt className="text-slate-500">{t("directory.scopeLabel")}</dt>
+        <dd className="col-span-2 text-slate-900 dark:text-slate-100">{t(`directory.scope.${group.groupScope}`)}</dd>
+        <dt className="text-slate-500">{t("directory.typeLabel")}</dt>
+        <dd className="col-span-2 text-slate-900 dark:text-slate-100">{t(`directory.groupType.${group.groupType}`)}</dd>
       </dl>
 
       <div>
-        <h3 className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">Mitglieder ({group.members.length})</h3>
+        <h3 className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">{t("directory.members", { count: group.members.length })}</h3>
         <ul className="max-h-40 divide-y divide-slate-100 overflow-y-auto rounded-md ring-1 ring-slate-200 dark:divide-slate-800 dark:ring-slate-700">
           {group.members.map((m) => (
             <li key={m} className="flex items-center justify-between px-2 py-1 text-xs">
               <span className="truncate text-slate-700 dark:text-slate-300">{m}</span>
               <button className="text-red-500 hover:underline" onClick={() => removeMember.mutate(m)}>
-                entfernen
+                {t("directory.remove")}
               </button>
             </li>
           ))}
-          {group.members.length === 0 && <li className="px-2 py-2 text-xs text-slate-400">Keine Mitglieder</li>}
+          {group.members.length === 0 && <li className="px-2 py-2 text-xs text-slate-400">{t("directory.noMembers")}</li>}
         </ul>
       </div>
 
-      <Field label="Mitglied hinzufügen (Distinguished Name)">
+      <Field label={t("directory.addMemberDn")}>
         <div className="flex gap-2">
           <TextInput value={memberDn} onChange={(e) => setMemberDn(e.target.value)} placeholder="CN=..." />
           <Button variant="secondary" onClick={() => addMember.mutate()} disabled={!memberDn}>
-            Hinzufügen
+            {t("directory.add")}
           </Button>
         </div>
       </Field>

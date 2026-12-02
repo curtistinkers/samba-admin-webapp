@@ -11,15 +11,19 @@ import {
   APPLY_GROUP_POLICY_RIGHT_GUID,
   type SddlAce,
 } from "./gpo-dacl.js";
-import { isSddlAlias, SDDL_ALIAS_NAMES, WELL_KNOWN_LITERAL_SIDS } from "../directory/wellKnownSids.js";
+import {
+  isSddlAlias,
+  SDDL_ALIAS_NAME_IDS,
+  WELL_KNOWN_LITERAL_SID_NAME_IDS,
+} from "../directory/wellKnownSids.js";
 import { findObjectBySid } from "../directory/objects.service.js";
 
 export async function resolvePrincipal(client: ldap.Client, domainDn: string, trustee: string): Promise<GpoSecurityPrincipal> {
   if (isSddlAlias(trustee)) {
-    return { sid: trustee, name: SDDL_ALIAS_NAMES[trustee], type: "wellknown" };
+    return { sid: trustee, name: trustee, wellKnownNameId: SDDL_ALIAS_NAME_IDS[trustee], type: "wellknown" };
   }
-  if (trustee in WELL_KNOWN_LITERAL_SIDS) {
-    return { sid: trustee, name: WELL_KNOWN_LITERAL_SIDS[trustee], type: "wellknown" };
+  if (Object.prototype.hasOwnProperty.call(WELL_KNOWN_LITERAL_SID_NAME_IDS, trustee)) {
+    return { sid: trustee, name: trustee, wellKnownNameId: WELL_KNOWN_LITERAL_SID_NAME_IDS[trustee], type: "wellknown" };
   }
   const obj = await findObjectBySid(client, domainDn, trustee);
   if (obj) {

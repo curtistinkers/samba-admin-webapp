@@ -34,7 +34,7 @@ export function TargetingEditorDialog({ value, onSave, onClose }: { value: Filte
       footer={
         <>
           <WindowsButton variant="primary" onClick={() => onSave(filters)}>
-            {t("common.close", "Schließen")}
+            {t("common.close")}
           </WindowsButton>
           <WindowsButton onClick={onClose}>{t("common.cancel", "Abbrechen")}</WindowsButton>
         </>
@@ -570,9 +570,9 @@ function FilterFields({ filter, onChange }: { filter: Filter; onChange: (patch: 
         <div className={row}>
           <Field label={t("targeting.field.type", "Type")}>
             <WinSelect value={filter.type} onChange={(e) => set("type", e.target.value)}>
-              <option value="PRODUCT">Product</option>
-              <option value="PATCH">Patch</option>
-              <option value="FILECOMPONENT">File component</option>
+              <option value="PRODUCT">{t("targeting.field.msiProduct", "Product")}</option>
+              <option value="PATCH">{t("targeting.field.msiPatch", "Patch")}</option>
+              <option value="FILECOMPONENT">{t("targeting.field.msiFileComponent", "File component")}</option>
             </WinSelect>
           </Field>
           <Field label={t("targeting.field.code", "Product code")}>

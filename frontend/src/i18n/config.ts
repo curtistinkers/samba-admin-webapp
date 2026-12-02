@@ -11,12 +11,15 @@ function initialLanguage(): string {
   return navigator.language.toLowerCase().startsWith("de") ? "de" : "en";
 }
 
+const language = initialLanguage();
+document.documentElement.lang = language;
+
 i18n.use(initReactI18next).init({
   resources: {
     de: { translation: de },
     en: { translation: en },
   },
-  lng: initialLanguage(),
+  lng: language,
   fallbackLng: "de",
   interpolation: { escapeValue: false },
 });

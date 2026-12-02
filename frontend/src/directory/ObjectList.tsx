@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { DirectoryObjectSummary } from "@samba-admin/shared";
 import { api, encodeDn } from "../api/client";
 import { Button } from "../components/Button";
@@ -9,13 +10,13 @@ import { TreeIcon } from "./TreeIcon";
 import { ResetPasswordDialog } from "./UserForm";
 import { RenameComputerDialog } from "./ComputerActions";
 
-const TYPE_LABEL: Record<DirectoryObjectSummary["type"], string> = {
-  domain: "Domäne",
-  ou: "OU",
-  container: "Container",
-  user: "Benutzer",
-  group: "Gruppe",
-  computer: "Computer",
+const TYPE_LABEL_KEYS: Record<DirectoryObjectSummary["type"], string> = {
+  domain: "directory.type.domain",
+  ou: "directory.type.ou",
+  container: "directory.type.container",
+  user: "directory.type.user",
+  group: "directory.type.group",
+  computer: "directory.type.computer",
 };
 
 function kindPathFor(type: DirectoryObjectSummary["type"]): string {
@@ -33,6 +34,7 @@ export function ObjectList({
   onNew: (type: "user" | "group" | "ou") => void;
   onMove: (obj: DirectoryObjectSummary) => void;
 }) {
+  const { t } = useTranslation();
   const [selected, setSelected] = useState<string>();
   const [menu, setMenu] = useState<{ x: number; y: number; obj?: DirectoryObjectSummary }>();
   const [resetPasswordFor, setResetPasswordFor] = useState<DirectoryObjectSummary>();
@@ -50,7 +52,7 @@ export function ObjectList({
   const deleteMutation = useMutation({
     mutationFn: (obj: DirectoryObjectSummary) => api.delete(`/api/directory/${kindPathFor(obj.type)}/${encodeDn(obj.dn)}`),
     onSuccess: () => {
-      pushToast("success", "Objekt gelöscht.");
+      pushToast("success", t("directory.objectDeleted"));
       invalidate();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -60,7 +62,7 @@ export function ObjectList({
     mutationFn: (obj: DirectoryObjectSummary) =>
       api.post(`/api/directory/${kindPathFor(obj.type)}/${encodeDn(obj.dn)}/${obj.enabled ? "disable" : "enable"}`),
     onSuccess: (_data, obj) => {
-      pushToast("success", obj.enabled ? "Deaktiviert." : "Aktiviert.");
+      pushToast("success", obj.enabled ? t("directory.disabled") : t("directory.enabled"));
       invalidate();
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -71,28 +73,28 @@ export function ObjectList({
 
   function rowMenuEntries(obj: DirectoryObjectSummary): ContextMenuEntry[] {
     const entries: ContextMenuEntry[] = [
-      { label: "Öffnen", onClick: () => onOpenObject(obj) },
-      { label: "Verschieben…", onClick: () => onMove(obj) },
+      { label: t("directory.open"), onClick: () => onOpenObject(obj) },
+      { label: t("directory.moveEllipsis"), onClick: () => onMove(obj) },
     ];
     if (obj.type === "user" || obj.type === "computer") {
       entries.push({ separator: true });
       entries.push({
-        label: obj.enabled ? "Deaktivieren" : "Aktivieren",
+        label: obj.enabled ? t("directory.disable") : t("directory.enable"),
         onClick: () => toggleEnabledMutation.mutate(obj),
       });
     }
     if (obj.type === "user") {
-      entries.push({ label: "Kennwort zurücksetzen…", onClick: () => setResetPasswordFor(obj) });
+      entries.push({ label: t("directory.resetPassword"), onClick: () => setResetPasswordFor(obj) });
     }
     if (obj.type === "computer") {
-      entries.push({ label: "Umbenennen…", onClick: () => setRenameComputerFor(obj) });
+      entries.push({ label: t("directory.rename"), onClick: () => setRenameComputerFor(obj) });
     }
     entries.push({ separator: true });
     entries.push({
-      label: "Löschen",
+      label: t("directory.delete"),
       danger: true,
       onClick: () => {
-        if (confirm(`"${obj.name}" wirklich löschen?`)) deleteMutation.mutate(obj);
+        if (confirm(t("directory.confirmDeleteObject", { name: obj.name }))) deleteMutation.mutate(obj);
       },
     });
     return entries;
@@ -100,38 +102,38 @@ export function ObjectList({
 
   const emptyAreaEntries: ContextMenuEntry[] = [
     {
-      label: "Neu",
+      label: t("directory.new"),
       children: [
-        { label: "Benutzer…", onClick: () => onNew("user") },
-        { label: "Gruppe…", onClick: () => onNew("group") },
-        { label: "Organisationseinheit…", onClick: () => onNew("ou") },
+        { label: t("directory.newUser"), onClick: () => onNew("user") },
+        { label: t("directory.newGroup"), onClick: () => onNew("group") },
+        { label: t("directory.newOu"), onClick: () => onNew("ou") },
       ],
     },
     { separator: true },
-    { label: "Aktualisieren", onClick: () => objectsQuery.refetch() },
+    { label: t("directory.refresh"), onClick: () => objectsQuery.refetch() },
   ];
 
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
-        <Button variant="secondary" onClick={() => onNew("user")}>+ Benutzer</Button>
-        <Button variant="secondary" onClick={() => onNew("group")}>+ Gruppe</Button>
-        <Button variant="secondary" onClick={() => onNew("ou")}>+ OU</Button>
+        <Button variant="secondary" onClick={() => onNew("user")}>{t("directory.addUser")}</Button>
+        <Button variant="secondary" onClick={() => onNew("group")}>{t("directory.addGroup")}</Button>
+        <Button variant="secondary" onClick={() => onNew("ou")}>{t("directory.addOu")}</Button>
         <div className="flex-1" />
         {selectedObj && (
           <>
-            <Button variant="secondary" onClick={() => onMove(selectedObj)}>Verschieben</Button>
+            <Button variant="secondary" onClick={() => onMove(selectedObj)}>{t("directory.move")}</Button>
             <Button
               variant="danger"
               onClick={() => {
-                if (confirm(`"${selectedObj.name}" wirklich löschen?`)) deleteMutation.mutate(selectedObj);
+                if (confirm(t("directory.confirmDeleteObject", { name: selectedObj.name }))) deleteMutation.mutate(selectedObj);
               }}
             >
-              Löschen
+              {t("directory.delete")}
             </Button>
           </>
         )}
-        <Button variant="ghost" onClick={() => objectsQuery.refetch()}>⟳</Button>
+        <Button variant="ghost" onClick={() => objectsQuery.refetch()} title={t("directory.refresh")}>⟳</Button>
       </div>
 
       <div
@@ -146,10 +148,10 @@ export function ObjectList({
         <table className="min-w-full divide-y divide-slate-200 text-sm dark:divide-slate-800">
           <thead className="sticky top-0 bg-slate-50 text-left text-xs font-medium uppercase tracking-wide text-slate-500 dark:bg-slate-900 dark:text-slate-400">
             <tr>
-              <th className="px-3 py-2">Name</th>
-              <th className="px-3 py-2">Typ</th>
-              <th className="px-3 py-2">Status</th>
-              <th className="px-3 py-2">Beschreibung</th>
+              <th className="px-3 py-2">{t("directory.name")}</th>
+              <th className="px-3 py-2">{t("directory.typeLabel")}</th>
+              <th className="px-3 py-2">{t("directory.status")}</th>
+              <th className="px-3 py-2">{t("directory.description")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -172,14 +174,14 @@ export function ObjectList({
                     {obj.name}
                   </div>
                 </td>
-                <td className="px-3 py-2 text-slate-500 dark:text-slate-400">{TYPE_LABEL[obj.type]}</td>
+                <td className="px-3 py-2 text-slate-500 dark:text-slate-400">{t(TYPE_LABEL_KEYS[obj.type])}</td>
                 <td className="px-3 py-2">
                   {obj.enabled === undefined ? (
                     <span className="text-slate-400">–</span>
                   ) : obj.enabled ? (
-                    <span className="text-emerald-600">Aktiv</span>
+                    <span className="text-emerald-600">{t("directory.active")}</span>
                   ) : (
-                    <span className="text-amber-600">Deaktiviert</span>
+                    <span className="text-amber-600">{t("directory.disabled")}</span>
                   )}
                 </td>
                 <td className="px-3 py-2 text-slate-500 dark:text-slate-400">{obj.description ?? ""}</td>
@@ -195,7 +197,7 @@ export function ObjectList({
                     setMenu({ x: e.clientX, y: e.clientY });
                   }}
                 >
-                  Keine Objekte in diesem Container.
+                  {t("directory.noObjectsInContainer")}
                 </td>
               </tr>
             )}

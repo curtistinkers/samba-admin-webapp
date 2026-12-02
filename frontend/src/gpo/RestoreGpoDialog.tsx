@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { GpoBackupManifest } from "@samba-admin/shared";
 import { WindowsDialog, WindowsButton, WinInput, WinLabel, WinCheckbox } from "../components/WindowsDialog";
 import { useToastStore } from "../state/toastStore";
@@ -9,6 +10,7 @@ import { useGpoJob } from "./useGpoJob";
  * "Sichern" (Backup) action. Not compatible with real GPMC's Backup.xml/gpreport.xml format.
  */
 export function RestoreGpoDialog({ onDone }: { onDone: () => void }) {
+  const { t, i18n } = useTranslation();
   const [manifest, setManifest] = useState<GpoBackupManifest | null>(null);
   const [fileName, setFileName] = useState("");
   const [asNew, setAsNew] = useState(false);
@@ -17,7 +19,7 @@ export function RestoreGpoDialog({ onDone }: { onDone: () => void }) {
 
   const { start, pending } = useGpoJob<{ manifest: GpoBackupManifest; asNew: boolean; newDisplayName?: string }>(
     "/api/gpo/restore-job",
-    "Gruppenrichtlinienobjekt wiederhergestellt.",
+    t("gpo.restore.success"),
     onDone
   );
 
@@ -28,11 +30,11 @@ export function RestoreGpoDialog({ onDone }: { onDone: () => void }) {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text) as GpoBackupManifest;
-      if (parsed.formatVersion !== 1) throw new Error("Unbekanntes Sicherungsformat.");
+      if (parsed.formatVersion !== 1) throw new Error(t("gpo.restore.unknownFormat"));
       setManifest(parsed);
       setNewDisplayName(parsed.displayName);
     } catch (err) {
-      pushToast("error", `Ungültige Sicherungsdatei: ${(err as Error).message}`);
+      pushToast("error", t("gpo.restore.invalidFile", { error: (err as Error).message }));
       setManifest(null);
     }
   }
@@ -41,7 +43,7 @@ export function RestoreGpoDialog({ onDone }: { onDone: () => void }) {
 
   return (
     <WindowsDialog
-      title="Gruppenrichtlinienobjekt wiederherstellen"
+      title={t("gpo.restore.title")}
       onClose={pending ? () => {} : onDone}
       footer={
         <>
@@ -51,30 +53,30 @@ export function RestoreGpoDialog({ onDone }: { onDone: () => void }) {
             disabled={!valid || pending}
             onClick={() => start({ manifest: manifest!, asNew, newDisplayName: asNew ? newDisplayName : undefined })}
           >
-            {pending ? "Wird wiederhergestellt…" : "OK"}
+            {pending ? t("gpo.restore.restoring") : t("gpo.common.ok")}
           </WindowsButton>
           <WindowsButton type="button" disabled={pending} onClick={onDone}>
-            Abbrechen
+            {t("common.cancel")}
           </WindowsButton>
         </>
       }
     >
       <div className="space-y-3">
         <div>
-          <WinLabel>Sicherungsdatei:</WinLabel>
+          <WinLabel>{t("gpo.restore.backupFile")}</WinLabel>
           <input type="file" accept=".json" onChange={handleFile} disabled={pending} className="text-sm" />
           {fileName && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{fileName}</p>}
         </div>
         {manifest && (
           <>
             <p className="text-sm text-slate-600 dark:text-slate-400">
-              Enthält: <span className="font-medium text-slate-800 dark:text-slate-200">{manifest.displayName}</span> (gesichert am{" "}
-              {new Date(manifest.backedUpAt).toLocaleString("de-DE")})
+              {t("gpo.restore.contains")}: <span className="font-medium text-slate-800 dark:text-slate-200">{manifest.displayName}</span> ({t("gpo.restore.backedUpAt")}{" "}
+              {new Date(manifest.backedUpAt).toLocaleString(i18n.language)})
             </p>
-            <WinCheckbox label="Als neues Gruppenrichtlinienobjekt wiederherstellen" checked={asNew} onChange={(e) => setAsNew(e.target.checked)} disabled={pending} />
+            <WinCheckbox label={t("gpo.restore.asNew")} checked={asNew} onChange={(e) => setAsNew(e.target.checked)} disabled={pending} />
             {asNew && (
               <div>
-                <WinLabel>Name des neuen Objekts:</WinLabel>
+                <WinLabel>{t("gpo.restore.newName")}</WinLabel>
                 <WinInput value={newDisplayName} onChange={(e) => setNewDisplayName(e.target.value)} disabled={pending} />
               </div>
             )}
@@ -82,7 +84,7 @@ export function RestoreGpoDialog({ onDone }: { onDone: () => void }) {
         )}
         {pending && (
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Wird wiederhergestellt… Dies kann einige Minuten dauern, da die Berechtigungen im SYSVOL-Verzeichnis aktualisiert werden.
+            {t("gpo.restore.progressDescription")}
           </p>
         )}
       </div>

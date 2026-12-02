@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { GpoObject } from "@samba-admin/shared";
 import { api } from "../api/client";
@@ -171,6 +172,7 @@ interface PolicyItem {
 }
 
 export function GpoEditor({ gpo, onClose }: { gpo: GpoObject; onClose: () => void }) {
+  const { t } = useTranslation();
   const { width: treeWidth, onResizeMouseDown } = useResizablePane("gpo-editor-tree-width", 320, 220, 700);
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set(["computer-config", "computer-policies", "user-config", "user-policies"]));
   const [selectedNode, setSelectedNode] = useState<EditorNode | null>(null);
@@ -205,7 +207,7 @@ export function GpoEditor({ gpo, onClose }: { gpo: GpoObject; onClose: () => voi
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["gpo-settings", gpo.guid] });
-      pushToast("success", "Einstellung gespeichert.");
+      pushToast("success", t("gpo.editor.settingSaved"));
     },
     onError: (err) => pushToast("error", (err as Error).message),
   });
@@ -350,7 +352,7 @@ export function GpoEditor({ gpo, onClose }: { gpo: GpoObject; onClose: () => voi
   if (settingsQuery.isLoading) {
     return (
       <div className="flex h-full items-center justify-center">
-        <div className="text-sm text-slate-400">Lade GPO-Einstellungen...</div>
+        <div className="text-sm text-slate-400">{t("common.loading")}</div>
       </div>
     );
   }
@@ -368,7 +370,7 @@ export function GpoEditor({ gpo, onClose }: { gpo: GpoObject; onClose: () => voi
             <rect x="5" y="9" width="4" height="1" fill="currentColor" />
           </svg>
           <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-            Gruppenrichtlinienverwaltungs-Editor
+            {t("gpo.editor.title")}
           </span>
         </div>
         <button
@@ -389,7 +391,7 @@ export function GpoEditor({ gpo, onClose }: { gpo: GpoObject; onClose: () => voi
           className="shrink-0 overflow-y-auto border-r border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-900"
         >
           <div className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-            {gpo.displayName} [Samba] Richtlinie
+            {t("gpo.editor.policyTitle", { name: gpo.displayName })}
           </div>
           {tree.map((node) => (
             <LazyTreeNode
@@ -413,7 +415,7 @@ export function GpoEditor({ gpo, onClose }: { gpo: GpoObject; onClose: () => voi
           {/* Header */}
           <div className="border-b border-slate-200 px-4 py-2 dark:border-slate-700">
             <div className="text-sm font-medium text-slate-700 dark:text-slate-300">
-              {selectedPolicy ? selectedPolicy.name : selectedNode ? selectedNode.name : "Standard"}
+              {selectedPolicy ? selectedPolicy.name : selectedNode ? t(`gpo.editor.nodeLabels.${selectedNode.id}`, { defaultValue: selectedNode.name }) : t("gpo.editor.standard")}
             </div>
           </div>
 
@@ -503,7 +505,7 @@ export function GpoEditor({ gpo, onClose }: { gpo: GpoObject; onClose: () => voi
               />
             ) : (
               <div className="flex h-full items-center justify-center text-sm text-slate-400">
-                Markieren Sie ein Element, um dessen Beschreibung anzuzeigen.
+                {t("gpo.editor.selectNodeHint")}
               </div>
             )}
           </div>
@@ -518,7 +520,7 @@ export function GpoEditor({ gpo, onClose }: { gpo: GpoObject; onClose: () => voi
                   : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300"
               }`}
             >
-              Erweitert
+              {t("gpo.editor.advanced")}
             </button>
             <button
               onClick={() => setActiveTab("standard")}
@@ -528,7 +530,7 @@ export function GpoEditor({ gpo, onClose }: { gpo: GpoObject; onClose: () => voi
                   : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300"
               }`}
             >
-              Standard
+              {t("gpo.editor.standard")}
             </button>
           </div>
         </div>
@@ -558,6 +560,7 @@ function LazyTreeNode({
   loadChildren: (categoryName: string) => Promise<AdmxCategory[]>;
   settings?: GpoSettings;
 }) {
+  const { t } = useTranslation();
   // The fetched ADMX category *structure* is static and safe to cache once
   // it's loaded — only the settings-derived values (handled inside
   // NodeContent/computePolicyItems from the live `settings` prop, not baked
@@ -611,8 +614,8 @@ function LazyTreeNode({
           <span className="w-4" />
         )}
         <EditorIcon type={node.icon} />
-        <span className="truncate text-slate-700 dark:text-slate-300">{node.name}</span>
-        {isLoading && <span className="ml-2 text-xs text-slate-400">Lade...</span>}
+        <span className="truncate text-slate-700 dark:text-slate-300">{t(`gpo.editor.nodeLabels.${node.id}`, { defaultValue: node.name })}</span>
+        {isLoading && <span className="ml-2 text-xs text-slate-400">{t("common.loading")}</span>}
       </div>
       {isExpanded &&
         children?.map((child) => (
@@ -1020,27 +1023,11 @@ function NodeContent({
   onSelectPolicy?: (policy: PolicyItem) => void;
   onImportAdmx?: () => void;
 }) {
+  const { t } = useTranslation();
   if (node.policy) {
     return <PolicyEditor node={node} onSettingChange={onSettingChange} />;
   }
 
-  const descriptions: Record<string, string> = {
-    "computer-config": "Konfigurationseinstellungen, die für Computer gelten.",
-    "user-config": "Konfigurationseinstellungen, die für Benutzer gelten.",
-    "policies": "Gruppenrichtlinieneinstellungen für diesen Bereich.",
-    "software-settings": "Softwareinstallation und -verwaltung für diesen Bereich.",
-    "windows-settings": "Windows-spezifische Einstellungen und Konfigurationen.",
-    "admin-templates": "Administrative Vorlagen: Vom lokalen Computer abgerufene Richtliniendefinitionen (ADMX-Dateien).",
-    "preferences": "Bevorzugte Einstellungen, die angewendet werden sollen.",
-    "control-panel": "Systemsteuerungseinstellungen für Benutzer oder Computer.",
-    "scripts": "Skripts, die bei Anmeldung, Abmeldung, Start oder Herunterfahren ausgeführt werden.",
-    "security": "Sicherheitseinstellungen wie Kontenrichtlinien, lokale Richtlinien und mehr.",
-    "folder-redirection": "Umleitung von Benutzerordnern (Dokumente, Desktop, etc.) zu Netzlaufwerken.",
-    "qos": "Quality of Service-Einstellungen für Netzwerkverkehr.",
-    "printers": "Drucker, die für Benutzer oder Computer bereitgestellt werden.",
-  };
-
-  const description = descriptions[node.id] || descriptions[node.type] || "Einstellungen für diesen Bereich.";
   const policies = node.category ? computePolicyItems(node.category, node.parentId ?? node.id, settings) : undefined;
 
   return (
@@ -1048,8 +1035,8 @@ function NodeContent({
       <div className="flex items-center gap-3 border-b border-slate-200 pb-3 dark:border-slate-700">
         <EditorIcon type={node.icon} />
         <div>
-          <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">{node.name}</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">{description}</p>
+          <h3 className="text-sm font-medium text-slate-800 dark:text-slate-200">{t(`gpo.editor.nodeLabels.${node.id}`, { defaultValue: node.name })}</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t(`gpo.editor.descriptions.${node.id}`, { defaultValue: t(`gpo.editor.descriptions.${node.type}`, { defaultValue: t("gpo.editor.genericDescription") }) })}</p>
         </div>
       </div>
 
@@ -1059,7 +1046,7 @@ function NodeContent({
             onClick={onImportAdmx}
             className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
-            Vorlagen importieren...
+            {t("gpo.editor.importTemplates")}
           </button>
         </div>
       )}
@@ -1069,18 +1056,19 @@ function NodeContent({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-300 dark:border-slate-600">
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Einstellung</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Status</th>
-                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">Kommentar</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.editor.setting")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.editor.status")}</th>
+                <th className="px-3 py-2 text-left font-medium text-slate-600 dark:text-slate-300">{t("gpo.editor.comment")}</th>
               </tr>
             </thead>
             <tbody>
               {policies.map((policy, idx) => {
-                const status = policy.currentValue !== undefined
+                const configured = policy.currentValue !== undefined;
+                const status = configured
                   ? (typeof policy.currentValue === "number"
-                    ? policy.options?.find((o) => o.value === policy.currentValue)?.label ?? "Aktiviert"
-                    : "Aktiviert")
-                  : "Nicht konfiguriert";
+                    ? policy.options?.find((o) => o.value === policy.currentValue)?.label ?? t("gpo.editor.enabled")
+                    : t("gpo.editor.enabled"))
+                  : t("gpo.editor.notConfigured");
                 
                 return (
                   <tr
@@ -1091,7 +1079,7 @@ function NodeContent({
                     <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{policy.name}</td>
                     <td className="px-3 py-2">
                       <span className={`rounded px-2 py-0.5 text-xs ${
-                        status === "Nicht konfiguriert"
+                        !configured
                           ? "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400"
                           : "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
                       }`}>
@@ -1109,17 +1097,17 @@ function NodeContent({
 
       {(!policies || policies.length === 0) && node.children && node.children.length > 0 && (
         <div>
-          <h4 className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">Unterelemente</h4>
+          <h4 className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">{t("gpo.editor.subItems")}</h4>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-700">
-                <th className="px-2 py-1 text-left font-medium text-slate-500 dark:text-slate-400">Name</th>
+                <th className="px-2 py-1 text-left font-medium text-slate-500 dark:text-slate-400">{t("gpo.layout.name")}</th>
               </tr>
             </thead>
             <tbody>
               {node.children.map((child) => (
                 <tr key={child.id} className="border-b border-slate-100 dark:border-slate-800">
-                  <td className="px-2 py-1 text-slate-700 dark:text-slate-300">{child.name}</td>
+                  <td className="px-2 py-1 text-slate-700 dark:text-slate-300">{t(`gpo.editor.nodeLabels.${child.id}`, { defaultValue: child.name })}</td>
                 </tr>
               ))}
             </tbody>
@@ -1137,6 +1125,7 @@ function PolicyEditor({
   node: EditorNode;
   onSettingChange: (node: EditorNode, value: number | string | undefined) => void;
 }) {
+  const { t } = useTranslation();
   const policy = node.policy!;
   const [customValue, setCustomValue] = useState(policy.currentValue?.toString() ?? "");
 
@@ -1151,15 +1140,15 @@ function PolicyEditor({
 
       <div className="rounded-md border border-slate-200 p-4 dark:border-slate-700">
         <div className="mb-3 text-xs font-medium text-slate-500 dark:text-slate-400">
-          Registrierungspfad: <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">{policy.key}</code>
+          {t("gpo.editor.registryPath")} <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">{policy.key}</code>
         </div>
         <div className="mb-3 text-xs font-medium text-slate-500 dark:text-slate-400">
-          Name: <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">{policy.valueName}</code>
+          {t("gpo.layout.name")}: <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">{policy.valueName}</code>
         </div>
 
         {policy.options ? (
           <div className="space-y-2">
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Optionen:</label>
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">{t("gpo.editor.options")}</label>
             {policy.options.map((option) => (
               <label key={option.value} className="flex items-center gap-2">
                 <input
@@ -1180,29 +1169,28 @@ function PolicyEditor({
                 onChange={() => onSettingChange(node, undefined)}
                 className="text-indigo-600"
               />
-              <span className="text-sm text-slate-700 dark:text-slate-300">Nicht konfiguriert</span>
+              <span className="text-sm text-slate-700 dark:text-slate-300">{t("gpo.editor.notConfigured")}</span>
             </label>
           </div>
         ) : (
           <div className="space-y-2">
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Wert:</label>
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">{t("gpo.editor.value")}</label>
             <input
               type="text"
               value={customValue}
               onChange={(e) => setCustomValue(e.target.value)}
               onBlur={() => onSettingChange(node, customValue)}
               className="w-full rounded border border-slate-300 px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800"
-              placeholder="Wert eingeben..."
+              placeholder={t("gpo.editor.enterValue")}
             />
           </div>
         )}
       </div>
 
       <div className="rounded-md bg-blue-50 p-3 text-xs text-blue-700 dark:bg-blue-900/20 dark:text-blue-300">
-        <p className="mb-1 font-medium">Hinweis</p>
+        <p className="mb-1 font-medium">{t("gpo.editor.note")}</p>
         <p>
-          Änderungen werden sofort in der Registry.pol-Datei gespeichert.
-          Die Einstellungen werden bei der nächsten Gruppenrichtlinien-Aktualisierung auf die Clients angewendet.
+          {t("gpo.editor.policySaved")}
         </p>
       </div>
     </div>
@@ -1232,6 +1220,7 @@ function PolicyEditorForm({
   onSettingChange: (value: number | string | undefined) => void;
   onListChange: (values: string[]) => void;
 }) {
+  const { t } = useTranslation();
   const [customValue, setCustomValue] = useState(policy.currentValue?.toString() ?? "");
   // List items live under a separate registry key from the master flag (see
   // createCategoryNode's listValues computation) — never derive them from
@@ -1288,7 +1277,7 @@ function PolicyEditorForm({
 
       {/* Requirements */}
       <div className="text-xs text-slate-500 dark:text-slate-400">
-        <span className="font-medium">Anforderungen:</span> Mindestens Windows Server 2003
+        <span className="font-medium">{t("gpo.editor.requirements")}</span> {t("gpo.editor.minimumServer")}
       </div>
 
       {/* Description */}
@@ -1301,7 +1290,7 @@ function PolicyEditorForm({
       {/* Edit form */}
       <div className="rounded-md border border-slate-200 p-4 dark:border-slate-700">
         <h4 className="mb-3 text-xs font-medium text-slate-600 dark:text-slate-300">
-          Richtlinieneinstellung bearbeiten
+          {t("gpo.editor.editPolicySetting")}
         </h4>
 
         {/* Not configured / Enabled / Disabled radio buttons */}
@@ -1314,7 +1303,7 @@ function PolicyEditorForm({
               onChange={() => onSettingChange(undefined)}
               className="text-indigo-600"
             />
-            <span className="text-sm text-slate-700 dark:text-slate-300">Nicht konfiguriert</span>
+            <span className="text-sm text-slate-700 dark:text-slate-300">{t("gpo.editor.notConfigured")}</span>
           </label>
           <label className="flex items-center gap-2">
             <input
@@ -1334,7 +1323,7 @@ function PolicyEditorForm({
               }}
               className="text-indigo-600"
             />
-            <span className="text-sm text-slate-700 dark:text-slate-300">Aktiviert</span>
+            <span className="text-sm text-slate-700 dark:text-slate-300">{t("gpo.editor.enabled")}</span>
           </label>
           {/* "Disabled" is only offered when ADMX actually defines a distinct
               <disabledValue> for this policy. Without that, Registry.pol has no
@@ -1351,7 +1340,7 @@ function PolicyEditorForm({
                 onChange={() => onSettingChange(policy.disabledValue!)}
                 className="text-indigo-600"
               />
-              <span className="text-sm text-slate-700 dark:text-slate-300">Deaktiviert</span>
+              <span className="text-sm text-slate-700 dark:text-slate-300">{t("gpo.editor.disabled")}</span>
             </label>
           )}
         </div>
@@ -1362,7 +1351,7 @@ function PolicyEditorForm({
             {/* Enum/Dropdown - for policies with predefined options */}
             {hasEnum && (
               <div>
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Optionen:</label>
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-300">{t("gpo.editor.options")}</label>
                 <select
                   value={policy.currentValue}
                   onChange={(e) => onSettingChange(Number(e.target.value))}
@@ -1388,7 +1377,7 @@ function PolicyEditorForm({
                     className="rounded text-indigo-600"
                   />
                   <span className="text-sm text-slate-700 dark:text-slate-300">
-                    {policy.options?.find((o) => o.value === 1)?.label ?? "Aktivieren"}
+                    {policy.options?.find((o) => o.value === 1)?.label ?? t("gpo.editor.activate")}
                   </span>
                 </label>
               </div>
@@ -1397,7 +1386,7 @@ function PolicyEditorForm({
             {/* List editor - only for list/multiText elements */}
             {hasList && (
               <div>
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Werteliste:</label>
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-300">{t("gpo.editor.valueList")}</label>
                 <div className="mt-1 space-y-1">
                   {listValues.map((val, idx) => (
                     <div key={idx} className="flex items-center gap-2">
@@ -1430,7 +1419,7 @@ function PolicyEditorForm({
                       type="text"
                       value={newValue}
                       onChange={(e) => setNewValue(e.target.value)}
-                      placeholder="Neuen Wert eingeben..."
+                      placeholder={t("gpo.editor.enterNewValue")}
                       className="flex-1 rounded border border-slate-300 px-2 py-1 text-sm dark:border-slate-600 dark:bg-slate-800"
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && newValue.trim()) {
@@ -1452,7 +1441,7 @@ function PolicyEditorForm({
                       }}
                       className="rounded bg-indigo-600 px-3 py-1 text-sm text-white hover:bg-indigo-700"
                     >
-                      Hinzufügen
+                      {t("gpo.editor.add")}
                     </button>
                   </div>
                 </div>
@@ -1462,14 +1451,14 @@ function PolicyEditorForm({
             {/* Text input */}
             {!hasList && !hasEnum && !isBoolean && (
               <div>
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Wert:</label>
+                <label className="text-xs font-medium text-slate-600 dark:text-slate-300">{t("gpo.editor.value")}</label>
                 <input
                   type="text"
                   value={customValue}
                   onChange={(e) => setCustomValue(e.target.value)}
                   onBlur={() => onSettingChange(customValue)}
                   className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 text-sm dark:border-slate-600 dark:bg-slate-800"
-                  placeholder="Wert eingeben..."
+                  placeholder={t("gpo.editor.enterValue")}
                 />
               </div>
             )}
@@ -1479,10 +1468,9 @@ function PolicyEditorForm({
 
       {/* Info box */}
       <div className="rounded-md bg-blue-50 p-3 text-xs text-blue-700 dark:bg-blue-900/20 dark:text-blue-300">
-        <p className="mb-1 font-medium">Hinweis</p>
+        <p className="mb-1 font-medium">{t("gpo.editor.note")}</p>
         <p>
-          Änderungen werden sofort in der Registry.pol-Datei gespeichert.
-          Die Einstellungen werden bei der nächsten Gruppenrichtlinien-Aktualisierung auf die Clients angewendet.
+          {t("gpo.editor.policySaved")}
         </p>
       </div>
     </div>

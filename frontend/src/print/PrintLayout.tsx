@@ -1,5 +1,6 @@
 import { useState, type MouseEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { CupsPrinterSummary, PrintServerStatus, WindowsDriverPackage } from "@samba-admin/shared";
 import { api } from "../api/client";
 import { ContextMenu, type ContextMenuEntry } from "../components/ContextMenu";
@@ -18,6 +19,7 @@ type MenuOpenEntry = { kind: "server" } | { kind: "printers-container" } | { kin
 type MenuState = MenuOpenEntry & { x: number; y: number };
 
 export function PrintLayout() {
+  const { t } = useTranslation();
   const { width: treeWidth, onResizeMouseDown } = useResizablePane("print-layout-tree-width", 260, 200, 560);
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set(["server", "printers", "drivers"]));
   const [selectedNode, setSelectedNode] = useState<SelectedNode>(null);
@@ -49,7 +51,7 @@ export function PrintLayout() {
   const deletePrinterMutation = useMutation({
     mutationFn: (name: string) => api.delete(`/api/print/printers/${encodeURIComponent(name)}`),
     onSuccess: () => {
-      pushToast("success", "Drucker gelöscht.");
+      pushToast("success", t("print.printerDeleted"));
       queryClient.invalidateQueries({ queryKey: ["print-printers"] });
       setSelectedNode(null);
     },
@@ -59,7 +61,7 @@ export function PrintLayout() {
   const setDefaultMutation = useMutation({
     mutationFn: (name: string) => api.post(`/api/print/printers/${encodeURIComponent(name)}/default`),
     onSuccess: () => {
-      pushToast("success", "Standarddrucker gesetzt.");
+      pushToast("success", t("print.defaultPrinterSet"));
       queryClient.invalidateQueries({ queryKey: ["print-printers"] });
     },
     onError: (err) => pushToast("error", (err as Error).message),
@@ -92,30 +94,30 @@ export function PrintLayout() {
   const menuEntries: ContextMenuEntry[] | undefined = !menu
     ? undefined
     : menu.kind === "server" || menu.kind === "printers-container"
-      ? [{ label: "Neuer Drucker...", onClick: () => setShowNewPrinter(true) }]
+      ? [{ label: t("print.newPrinter"), onClick: () => setShowNewPrinter(true) }]
       : menu.kind === "drivers-container"
-        ? [{ label: "Treiber hochladen...", onClick: () => setShowUploadDriver(true) }]
+        ? [{ label: t("print.uploadDriver"), onClick: () => setShowUploadDriver(true) }]
         : [
-            { label: "Eigenschaften...", onClick: () => setSelectedNode({ kind: "printer", name: menu.name }) },
-            { label: "Als Standard festlegen", onClick: () => setDefaultMutation.mutate(menu.name) },
+            { label: t("print.properties"), onClick: () => setSelectedNode({ kind: "printer", name: menu.name }) },
+            { label: t("print.setAsDefault"), onClick: () => setDefaultMutation.mutate(menu.name) },
             { separator: true },
             {
-              label: "Löschen",
+              label: t("print.delete"),
               danger: true,
               onClick: () => {
-                if (confirm(`Drucker "${menu.name}" wirklich löschen?`)) deletePrinterMutation.mutate(menu.name);
+                if (confirm(t("print.confirmDeletePrinter", { name: menu.name }))) deletePrinterMutation.mutate(menu.name);
               },
             },
           ];
 
   if (statusQuery.isLoading) {
-    return <div className="p-4 text-sm text-slate-400">Lade…</div>;
+    return <div className="p-4 text-sm text-slate-400">{t("common.loading")}</div>;
   }
 
   if (!statusQuery.data?.ready) {
     return (
       <div className="mx-auto max-w-xl p-8">
-        <h2 className="mb-3 text-lg font-medium text-slate-900 dark:text-slate-100">Druckserver</h2>
+        <h2 className="mb-3 text-lg font-medium text-slate-900 dark:text-slate-100">{t("print.server")}</h2>
         <PrintServerEnablePanel onDone={() => queryClient.invalidateQueries({ queryKey: ["print-server-status"] })} />
       </div>
     );
@@ -127,10 +129,10 @@ export function PrintLayout() {
   return (
     <div className="flex h-full">
       <aside style={{ width: treeWidth }} className="shrink-0 overflow-y-auto border-r border-slate-200 p-2 dark:border-slate-800">
-        <h2 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Druckverwaltung</h2>
+        <h2 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{t("print.management")}</h2>
 
         <TreeRow
-          label="Drucker"
+          label={t("print.printers")}
           iconType="server"
           expanded={expandedNodes.has("server")}
           onToggle={() => toggleExpand("server")}
@@ -142,7 +144,7 @@ export function PrintLayout() {
         {expandedNodes.has("server") && (
           <>
             <TreeRow
-              label="Druckerwarteschlangen"
+              label={t("print.queues")}
               iconType="container"
               expanded={expandedNodes.has("printers")}
               onToggle={() => toggleExpand("printers")}
@@ -154,7 +156,7 @@ export function PrintLayout() {
               printers.map((p) => (
                 <TreeRow
                   key={p.name}
-                  label={p.isDefault ? `${p.name} (Standard)` : p.name}
+                  label={p.isDefault ? t("print.printerDefaultLabel", { name: p.name }) : p.name}
                   iconType="printer"
                   onSelect={() => setSelectedNode({ kind: "printer", name: p.name })}
                   onContextMenu={(e) => handleContextMenu(e, { kind: "printer", name: p.name })}
@@ -165,7 +167,7 @@ export function PrintLayout() {
               ))}
 
             <TreeRow
-              label="Treiber"
+              label={t("print.drivers")}
               iconType="container"
               expanded={expandedNodes.has("drivers")}
               onToggle={() => toggleExpand("drivers")}
@@ -199,17 +201,25 @@ export function PrintLayout() {
               <div className="max-w-2xl space-y-4">
                 <h3 className="text-lg font-medium text-slate-900 dark:text-slate-100">{printer.name}</h3>
                 <dl className="grid grid-cols-[10rem_1fr] gap-y-2 text-sm">
-                  <dt className="text-slate-500 dark:text-slate-400">Gerätepfad</dt>
+                  <dt className="text-slate-500 dark:text-slate-400">{t("print.devicePath")}</dt>
                   <dd className="font-mono text-xs text-slate-700 dark:text-slate-300">{printer.deviceUri}</dd>
-                  <dt className="text-slate-500 dark:text-slate-400">Status</dt>
-                  <dd className="text-slate-700 dark:text-slate-300">{printer.state}</dd>
-                  <dt className="text-slate-500 dark:text-slate-400">Freigegeben</dt>
-                  <dd className="text-slate-700 dark:text-slate-300">{printer.shared ? "Ja" : "Nein"}</dd>
-                  <dt className="text-slate-500 dark:text-slate-400">Standort</dt>
-                  <dd className="text-slate-700 dark:text-slate-300">{printer.location || "–"}</dd>
-                  <dt className="text-slate-500 dark:text-slate-400">Windows-Treiber</dt>
+                  <dt className="text-slate-500 dark:text-slate-400">{t("print.status")}</dt>
                   <dd className="text-slate-700 dark:text-slate-300">
-                    {printer.driverId ? drivers.find((d) => d.driverId === printer.driverId)?.displayName ?? printer.driverId : "Kein Treiber zugewiesen"}
+                    {printer.state === "idle"
+                      ? t("print.state.idle")
+                      : printer.state === "printing"
+                        ? t("print.state.printing")
+                        : printer.state === "stopped"
+                          ? t("print.state.stopped")
+                          : printer.state}
+                  </dd>
+                  <dt className="text-slate-500 dark:text-slate-400">{t("print.shared")}</dt>
+                  <dd className="text-slate-700 dark:text-slate-300">{printer.shared ? t("common.yes") : t("common.no")}</dd>
+                  <dt className="text-slate-500 dark:text-slate-400">{t("print.location")}</dt>
+                  <dd className="text-slate-700 dark:text-slate-300">{printer.location || "–"}</dd>
+                  <dt className="text-slate-500 dark:text-slate-400">{t("print.windowsDriver")}</dt>
+                  <dd className="text-slate-700 dark:text-slate-300">
+                    {printer.driverId ? drivers.find((d) => d.driverId === printer.driverId)?.displayName ?? printer.driverId : t("print.noDriverAssigned")}
                   </dd>
                 </dl>
                 <div className="flex flex-wrap gap-2">
@@ -217,19 +227,19 @@ export function PrintLayout() {
                     className="rounded-md bg-white px-3 py-1.5 text-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-100 dark:ring-slate-600"
                     onClick={() => setEditingPrinterName(printer.name)}
                   >
-                    Bearbeiten...
+                    {t("print.edit")}
                   </button>
                   <button
                     className="rounded-md bg-white px-3 py-1.5 text-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-100 dark:ring-slate-600"
                     onClick={() => setDefaultMutation.mutate(printer.name)}
                   >
-                    Als Standard festlegen
+                    {t("print.setAsDefault")}
                   </button>
                   <button
                     className="rounded-md bg-white px-3 py-1.5 text-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-100 dark:ring-slate-600"
                     onClick={() => toggleEnabledMutation.mutate({ name: printer.name, enabled: printer.state === "stopped" })}
                   >
-                    {printer.state === "stopped" ? "Aktivieren" : "Deaktivieren"}
+                    {printer.state === "stopped" ? t("print.enable") : t("print.disable")}
                   </button>
                 </div>
               </div>
@@ -243,26 +253,26 @@ export function PrintLayout() {
               <div className="max-w-2xl space-y-4">
                 <h3 className="text-lg font-medium text-slate-900 dark:text-slate-100">{driver.displayName}</h3>
                 <dl className="grid grid-cols-[10rem_1fr] gap-y-2 text-sm">
-                  <dt className="text-slate-500 dark:text-slate-400">Architektur</dt>
+                  <dt className="text-slate-500 dark:text-slate-400">{t("print.architecture")}</dt>
                   <dd className="text-slate-700 dark:text-slate-300">{driver.arch}</dd>
-                  <dt className="text-slate-500 dark:text-slate-400">INF-Datei</dt>
+                  <dt className="text-slate-500 dark:text-slate-400">{t("print.infFile")}</dt>
                   <dd className="font-mono text-xs text-slate-700 dark:text-slate-300">{driver.infFileName}</dd>
-                  <dt className="text-slate-500 dark:text-slate-400">Dateien</dt>
+                  <dt className="text-slate-500 dark:text-slate-400">{t("print.files")}</dt>
                   <dd className="text-slate-700 dark:text-slate-300">{driver.files.join(", ")}</dd>
-                  <dt className="text-slate-500 dark:text-slate-400">Im Treiberspeicher</dt>
-                  <dd className="text-slate-700 dark:text-slate-300">{driver.installedInSamba ? "Ja" : "Noch nicht zugewiesen"}</dd>
+                  <dt className="text-slate-500 dark:text-slate-400">{t("print.inDriverStore")}</dt>
+                  <dd className="text-slate-700 dark:text-slate-300">{driver.installedInSamba ? t("common.yes") : t("print.notAssignedYet")}</dd>
                 </dl>
                 <button
                   className="rounded-md bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-500"
                   onClick={async () => {
-                    if (!confirm(`Treiberpaket "${driver.displayName}" wirklich löschen?`)) return;
+                    if (!confirm(t("print.confirmDeleteDriver", { name: driver.displayName }))) return;
                     await api.delete(`/api/print/drivers/${driver.driverId}`);
-                    pushToast("success", "Treiberpaket gelöscht.");
+                    pushToast("success", t("print.driverPackageDeleted"));
                     queryClient.invalidateQueries({ queryKey: ["print-drivers"] });
                     setSelectedNode(null);
                   }}
                 >
-                  Löschen
+                  {t("print.delete")}
                 </button>
               </div>
             );
@@ -270,8 +280,8 @@ export function PrintLayout() {
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-slate-400">
             <div className="text-center">
-              <p className="text-lg font-medium text-slate-500 dark:text-slate-400">Druckverwaltung</p>
-              <p className="mt-2">Wähle einen Drucker oder Treiber in der Baumansicht aus.</p>
+              <p className="text-lg font-medium text-slate-500 dark:text-slate-400">{t("print.management")}</p>
+              <p className="mt-2">{t("print.selectPrinterOrDriver")}</p>
             </div>
           </div>
         )}
